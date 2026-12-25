@@ -34,7 +34,7 @@ public final class ThemeRow {
 
     /** Height this block needs, so a caller can leave room above it. */
     public static int height() {
-        int rows = (Palette.ALL.size() + 4) / 5;
+        int rows = (Theme.palettes().size() + 4) / 5;
         return rows * (SIZE + GAP) - GAP + 44;
     }
 
@@ -90,8 +90,7 @@ public final class ThemeRow {
     public boolean click(int mx, int my) {
         for (Sw sw : swatches) {
             if (contains(sw.x, sw.y, SIZE, SIZE, mx, my)) {
-                Theme.set(sw.palette);
-                UiSounds.selected(sw.palette);
+                ThemeProfiles.select(sw.palette);
                 return true;
             }
         }

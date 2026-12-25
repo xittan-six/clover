@@ -6,6 +6,7 @@ import com.clover.ui.Setting;
 import com.clover.ui.Theme;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -44,22 +45,28 @@ public final class ServerStats {
     private static boolean tps = true;
     /** How solid the pill's grey is. Half, so the world shows through without the numbers losing it. */
     private static double backgroundOpacity = 50;
+    private static boolean labels = true, warnings = true;
 
     public static Module module() {
         return new Module("hud.stats", "Ping / TPS",
                 "FPS, ping and TPS in a pill.", "Visual",
                 () -> enabled, v -> enabled = v,
                 List.of(
+                        new Setting.Section("Readouts", "What the pill shows."),
                         new Setting.Toggle("FPS", "Frames per second.", () -> fps, v -> fps = v),
                         new Setting.Toggle("Ping", "Round trip to the server.", () -> ping, v -> ping = v),
                         new Setting.Toggle("TPS", "Server ticks per second.", () -> tps, v -> tps = v),
+                        new Setting.Section("Look"),
                         new Setting.Slider("Background opacity", "How solid the pill is.",
-                                0, 100, 5, () -> backgroundOpacity, v -> backgroundOpacity = v, "%")));
+                                0, 100, 5, () -> backgroundOpacity, v -> backgroundOpacity = v, "%"),
+                        Setting.Section.advanced("Small changes to how the pill reads."),
+                        new Setting.Toggle("Labels", "The words FPS, PING and TPS beside each number.", () -> labels, v -> labels = v),
+                        new Setting.Toggle("Warning colors", "Amber when a number slips, red when it is bad.", () -> warnings, v -> warnings = v)));
     }
 
     public static void init() {
         ClientTickEvents.END_CLIENT_TICK.register(ServerStats::tick);
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("clover", "stats"),
+        HudElementRegistry.attachElementBefore(VanillaHudElements.PLAYER_LIST, Identifier.fromNamespaceAndPath("clover", "stats"),
                 (g, delta) -> draw(g));
         HudLayout.register("hud.stats", "Ping / TPS", 0.5f, 0.79f,
                 (g, font, x, y, sample) -> drawAt(g, font, x, y, sample));
@@ -187,8 +194,8 @@ public final class ServerStats {
 
     private static void draw(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
-        if (!enabled || mc.player == null || mc.level == null || mc.options.hideGui) return;
-        HudLayout.draw("hud.stats", g, mc.font, false);
+        if (!enabled || mc.player == null || mc.level == null || mc.gui.hud.isHidden()) return;
+        HudLayout.draw("hud.stats", g, com.clover.ui.CloverFont.get(), false);
     }
 
     /** Unit and number, one per stat that is switched on: {"fps", "162"}. */
@@ -238,7 +245,7 @@ public final class ServerStats {
         List<String[]> parts = parts(Minecraft.getInstance(), sample);
         if (parts.isEmpty()) return new int[]{0, 0};
         int[] level = new int[parts.size()];
-        if (!sample) {
+        if (!sample && warnings) {
             for (int i = 0; i < level.length; i++) {
                 level[i] = switch (parts.get(i)[0]) {
                     case "fps" -> fpsLevel(shownFps);
@@ -274,7 +281,7 @@ public final class ServerStats {
             // a permanent gap after "46ms", which looked like a layout bug.
             String usual = switch (p[0]) { case "fps" -> "000"; case "ms" -> "00ms"; default -> "00.0"; };
             room[i] = Math.max(font.width(usual), font.width(values[i]));
-            w += 5 + 4 + font.width(label(p[0])) + 4 + room[i] + gap;
+            w += 5 + 4 + (labels ? font.width(label(p[0])) + 4 : 0) + room[i] + gap;
         }
         if (g == null) return new int[]{w, h};
         if (opacity > 0) Draw.roundedRect(g, x, y, w, h, h / 2, Draw.alpha(0xFF2D2D31, opacity));
@@ -285,9 +292,11 @@ public final class ServerStats {
             int dot = level[i] == 0 ? Theme.accent() : level[i] == 1 ? WARN : Theme.neg();
             Draw.roundedRect(g, cx, y + 5, 5, 5, 2, dot);
             cx += 9;
-            String l = label(p[0]);
-            Draw.text(g, font, l, cx, ty, TrackerHud.labelColour());
-            cx += font.width(l) + 4;
+            if (labels) {
+                String l = label(p[0]);
+                Draw.text(g, font, l, cx, ty, TrackerHud.labelColour());
+                cx += font.width(l) + 4;
+            }
             Draw.text(g, font, values[i], cx, ty, level[i] == 2 ? Theme.neg() : Theme.text());
             cx += room[i] + gap;
         }

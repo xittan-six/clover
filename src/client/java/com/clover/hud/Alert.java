@@ -33,6 +33,8 @@ public final class Alert {
     private static long shown;
     private static long until;
     private static boolean countdown;
+    /** When it was last kept waiting behind the tab list, or 0. */
+    private static long waiting;
 
     /** Shared appearance, driven by the sliders on Miniboss Alerts. */
     private static double scalePct = 80;
@@ -92,12 +94,26 @@ public final class Alert {
         return text != null && System.currentTimeMillis() < until;
     }
 
+    /** The scale asked for, or less when the words would run off the screen. */
+    private static float fit(Font font, String words, float scale, int screen) {
+        return Math.min(scale, (screen - 24f) / Math.max(1, font.width(words)));
+    }
+
     public static void draw(GuiGraphicsExtractor g) {
         if (text == null) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.options.hideGui) return;
+        if (mc.player == null || mc.gui.hud.isHidden()) return;
 
         long now = System.currentTimeMillis();
+        // Kept for when the tab list closes, not spent behind it.
+        if (HudLayout.tabList()) {
+            long lost = waiting == 0 ? 0 : now - waiting;
+            shown = Math.min(now, shown + lost);
+            until += lost;
+            waiting = now;
+            return;
+        }
+        waiting = 0;
         if (now >= until) {
             text = null;
             return;
@@ -110,7 +126,7 @@ public final class Alert {
         float alpha = fade * (float) Math.min(1.0, (opacityPct / 100.0) * weight);
         if (alpha <= 0.01f) return;
 
-        Font font = mc.font;
+        Font font = com.clover.ui.CloverFont.get();
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();
         // Settles from 92% as it fades in, so it lands rather than blinks on. Only the
@@ -140,14 +156,16 @@ public final class Alert {
         // subtitle take the same multiplier so shrinking does not smudge the subtitle.
         pose.pushMatrix();
         pose.translate(sw / 2f, sh / 2f);
-        pose.scale(4f * s, 4f * s);
+        float fit = fit(font, text, 4f * s, sw);
+        pose.scale(fit, fit);
         Draw.textCentered(g, font, text, 0, -10, Draw.alpha(color, alpha));
         pose.popMatrix();
 
         if (sub != null && !sub.isEmpty()) {
             pose.pushMatrix();
             pose.translate(sw / 2f, sh / 2f);
-            pose.scale(2f * s, 2f * s);
+            fit = fit(font, sub, 2f * s, sw);
+            pose.scale(fit, fit);
             Draw.textCentered(g, font, sub, 0, 5, Draw.alpha(Theme.muted(), alpha));
             pose.popMatrix();
         }

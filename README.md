@@ -1,20 +1,38 @@
 # Clover
 
-A Hypixel Skyblock client mod for Minecraft 26.1.2 on Fabric. This first version is
-the interface alone: the menu, themes, search, keybinds and HUD editor, taken from
-Goopendium. It has no gameplay automation and nothing tied to dragsim.co.
+A Hypixel Skyblock client mod for Minecraft 26.3 on Fabric, built from Goopendium. It shows
+information and changes how things look: mining, pet and armor readouts, ability
+cooldowns, storage previews, Ender Node glow, alerts and visual options. It has no gameplay
+automation, shows no mobs, players or items through walls and has nothing tied to dragsim.co.
+
+What Hypixel writes in chat, menus and the tab list was taken from public sources, so a
+readout can go quiet if Hypixel rewords something.
 
 ## Requirements
-Minecraft 26.1.2, Fabric Loader 0.19.1+, Fabric API 0.155.0+ and Java 25.
+Minecraft 26.3, Fabric Loader 0.20.1+, Fabric API 0.170.0+ and Java 25.
 
 ## Controls
 - Right Shift opens the menu (rebindable in Controls)
 - `/clover` opens it too
 
+## Your data
+Settings are kept in `config/clover.properties`. The Profile page counts play time from the
+day Clover is installed, in `config/clover-stats.properties`. Slot
+locks are in `config/clover/`, remembered storage pages in `config/clover-storage-<profile>.nbt`.
+None of it leaves your computer.
+
+## Updates
+When the game starts, Clover asks GitHub whether this repository has a newer release. If it does,
+Clover downloads the jar, checks it against GitHub's checksum and swaps it in after you close the
+game. Nothing about you is sent. Turn it off under General, Updates.
+
+A release needs the tag `v<version>` and the jar `clover-<version>.jar` attached. The repository is
+`github_repository` in `gradle.properties`.
+
 ## Adding a feature
 Return a `Module` from the feature, add it in `CloverClient.registry()` and place it in
-`FeatureCatalog.publicLayout`. For something on the HUD, call `HudLayout.register`;
-`ServerStats` is a complete example. The logo is `Chrome.mascot`.
+`FeatureCatalog.publicLayout`. For something on the HUD, call `Hud.add`;
+`visual/ArmorHud` is a short, complete example. The logo is `Chrome.mascot`.
 
 ## Build
 Run `./gradlew build` with JDK 25. The jar is written to `build/libs/`.

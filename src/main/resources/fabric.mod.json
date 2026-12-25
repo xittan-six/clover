@@ -10,6 +10,7 @@
     "Fear (Endsight upstream)"
   ],
   "license": "Unlicense",
+  "icon": "assets/clover/icon.png",
   "environment": "client",
   "accessWidener": "clover.accesswidener",
   "mixins": [
@@ -23,10 +24,13 @@
       "com.clover.CloverClient"
     ]
   },
+  "custom": {
+    "clover:repository": "${repository}"
+  },
   "depends": {
-    "fabricloader": ">=0.19.1",
-    "minecraft": "~26.1.2",
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
     "java": ">=25",
-    "fabric-api": ">=0.155.0"
+    "fabric-api": ">=0.170.0"
   }
 }

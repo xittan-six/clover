@@ -3,7 +3,6 @@ package com.clover;
 import com.clover.ui.Module;
 import com.clover.ui.ModuleRegistry;
 import com.clover.ui.Keybinds;
-import com.clover.ui.Palette;
 import com.clover.ui.Setting;
 import com.clover.ui.Theme;
 import net.fabricmc.loader.api.FabricLoader;
@@ -25,7 +24,7 @@ public final class Config {
     }
 
     /** Written to the file, so a later change to a default can tell old configs apart. */
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
 
     // ── load ──────────────────────────────────────────────────────────────────
 
@@ -51,25 +50,24 @@ public final class Config {
         } catch (NumberFormatException ignored) {
             com.clover.ui.UiSounds.volume(70);
         }
-        try { Theme.panelOpacity(Float.parseFloat(p.getProperty("menuOpacity", Float.toString(Theme.DEFAULT_OPACITY)))); }
-        catch (NumberFormatException keepDefault) { }
+        try {
+            float opacity = Float.parseFloat(p.getProperty("menuOpacity", Float.toString(Theme.DEFAULT_OPACITY)));
+            // Version 1 saved its own default, .86, for everyone; only a value someone chose is kept.
+            boolean untouched = "1".equals(p.getProperty("configVersion")) && opacity == .86f;
+            Theme.panelOpacity(untouched ? Theme.DEFAULT_OPACITY : opacity);
+            Theme.backgroundDim(Float.parseFloat(p.getProperty("backgroundDim", "1")));
+        } catch (NumberFormatException keepDefault) { }
+        Theme.cursorLight(!"false".equals(p.getProperty("cursorLight")));
         com.clover.hud.ChatHudDrag.enabled(!"false".equals(p.getProperty("chatHudDrag")));
         com.clover.ui.MenuFrame.load(p);
-        String palette = p.getProperty("palette");
-        // The first two themes were renamed; a config saved under the old names keeps its choice.
-        if ("Clover".equals(palette)) palette = "Slime";
-        else if ("Pink Slime".equals(palette)) palette = "Bubblegum";
-        if (palette != null) {
-            for (Palette candidate : Theme.palettes()) {
-                if (candidate.name().equals(palette)) {
-                    // Instant: a theme saved last session must not wash in on startup.
-                    Theme.apply(candidate);
-                    break;
-                }
-            }
-        }
+        com.clover.ui.ThemeProfiles.load(p);
 
         com.clover.hud.Gifs.load(p);
+        com.clover.visual.InventoryStyle.load(p);
+        com.clover.hud.Sidebar.load(p);
+        com.clover.ui.KeyProfiles.load(p);
+        com.clover.qol.CommandBinds.load(p);
+        com.clover.hud.ChatAlerts.load(p);
         for (String id : com.clover.hud.HudLayout.ids()) {
             String ss = p.getProperty("hud." + id + ".scale");
             if (ss != null) {
@@ -152,8 +150,10 @@ public final class Config {
         Properties p = new Properties();
         p.setProperty("configVersion", String.valueOf(VERSION));
         registry.saveBrowserState(p);
-        p.setProperty("palette", Theme.palette().name());
+        com.clover.ui.ThemeProfiles.save(p);
         p.setProperty("menuOpacity", Float.toString(Theme.panelOpacity()));
+        p.setProperty("backgroundDim", Float.toString(Theme.backgroundDim()));
+        p.setProperty("cursorLight", Boolean.toString(Theme.cursorLight()));
         p.setProperty("menuStyle", Theme.menuStyle());
         p.setProperty("animations", Theme.motion());
         p.setProperty("menuSounds", Integer.toString(com.clover.ui.UiSounds.volume()));
@@ -161,6 +161,11 @@ public final class Config {
         p.setProperty("chatHudDrag", Boolean.toString(com.clover.hud.ChatHudDrag.enabled()));
 
         com.clover.hud.Gifs.save(p);
+        com.clover.visual.InventoryStyle.save(p);
+        com.clover.hud.Sidebar.save(p);
+        com.clover.ui.KeyProfiles.save(p);
+        com.clover.qol.CommandBinds.save(p);
+        com.clover.hud.ChatAlerts.save(p);
         com.clover.hud.HudLayout.saveExtras(p);
         com.clover.hud.HudLayout.scales().forEach((id, s) -> p.setProperty("hud." + id + ".scale", String.valueOf(s)));
         for (String id : com.clover.hud.HudLayout.ids()) {

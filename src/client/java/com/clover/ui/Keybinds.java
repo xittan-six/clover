@@ -29,7 +29,7 @@ public final class Keybinds {
     private Keybinds() {
     }
 
-    /** GLFW's "no key". */
+    /** No key. Real keys are SDL scancodes, all positive. */
     public static final int NONE = -1;
 
     /**
@@ -109,7 +109,7 @@ public final class Keybinds {
 
     /**
      * Mouse buttons share the int with keyboard keys, below the range keys use: a
-     * button b is stored as {@code -100 - b}, so side button 1 (GLFW button 3) is -103.
+     * button b is stored as {@code -100 - b}, so side button 1 (SDL button 4) is -104.
      * NONE is -1, which is outside that range, and every keyboard key is positive.
      */
     private static final int MOUSE_BASE = -100;
@@ -126,22 +126,30 @@ public final class Keybinds {
         return key <= MOUSE_BASE;
     }
 
+    /** Whether a mouse button is down now. SDL numbers them from 1, and packs them as bits. */
+    static boolean buttonDown(int button) {
+        return button > 0 && (org.lwjgl.sdl.SDLMouse.SDL_GetMouseState(null, null) & 1 << button - 1) != 0;
+    }
+
     /** Whether the bound key or button is down right now. */
     public static boolean isDown(com.mojang.blaze3d.platform.Window window, int key) {
         if (key == NONE) return false;
         if (isMouse(key)) {
-            return org.lwjgl.glfw.GLFW.glfwGetMouseButton(window.handle(), MOUSE_BASE - key)
-                    == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+            return buttonDown(mouseButton(key));
         }
-        return InputConstants.isKeyDown(window, key);
+        return InputConstants.isKeyDown(key);
     }
 
     /** What to print on the chip: the key's own name, M3/M4/M5 for a mouse button, a dash for unbound. */
     public static String label(int key) {
         if (key == NONE) return "-";
-        if (isMouse(key)) return "M" + (MOUSE_BASE - key + 1);
+        if (isMouse(key)) {
+            // SDL counts middle as 2 and right as 3; the usual names have them the other way round.
+            int button = mouseButton(key);
+            return "M" + (button == InputConstants.MOUSE_BUTTON_MIDDLE ? 3 : button == InputConstants.MOUSE_BUTTON_RIGHT ? 2 : button);
+        }
         // Shortened first, or Right Shift, the menu's own default, reads "Right S" on the chip.
-        String name = InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString()
+        String name = InputConstants.Type.KEYBOARD.getOrCreate(key).getDisplayName().getString()
                 .replace("Right ", "R ").replace("Left ", "L ");
         return name.length() > 7 ? name.substring(0, 7) : name;
     }

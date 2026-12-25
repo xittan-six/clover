@@ -1,5 +1,6 @@
 package com.clover.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
@@ -38,8 +39,8 @@ final class ColorPicker {
     static final int H = 8 + 9 + 8 + SQ_H + 8;
 
     private Setting.Color setting;
-    /** Whether the Chroma chip shows. Off for a name gradient: the server takes two fixed colours. */
-    boolean chroma = true;
+    /** Whether the Chroma chip shows: off for a setting that has to be one fixed colour. */
+    private boolean chroma = true;
     private float hue, sat, val;
     /** 0 nothing, 1 the square, 2 the bar. */
     private int drag;
@@ -63,6 +64,7 @@ final class ColorPicker {
 
     void open(Setting.Color c) {
         setting = c;
+        chroma = c.chroma();
         drag = 0;
         typing = false;
         int v = c.get().getAsInt();
@@ -246,8 +248,8 @@ final class ColorPicker {
     /** Backspace edits, enter and escape finish; true if the key was taken. */
     boolean keyPressed(int key) {
         if (!typing) return false;
-        if (key == 259 && !hex.isEmpty()) hex = hex.substring(0, hex.length() - 1);
-        else if (key == 257 || key == 256 || key == 335) typing = false;
+        if (key == InputConstants.KEY_BACKSPACE && !hex.isEmpty()) hex = hex.substring(0, hex.length() - 1);
+        else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_NUMPADENTER) typing = false;
         return true;
     }
 

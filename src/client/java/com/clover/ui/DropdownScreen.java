@@ -1,5 +1,6 @@
 package com.clover.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.clover.hud.HudPlacementScreen;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -31,6 +32,8 @@ import java.util.Set;
  * leave a hit box behind where a row used to be.
  */
 public final class DropdownScreen extends Screen {
+    /** In place of the one every Screen is given. */
+    private final net.minecraft.client.gui.Font font = com.clover.ui.CloverFont.get();
     /**
      * The first cut used 104-wide columns, 12-high modules and 11-high settings with every
      * line centred, and an open module was a wall of blue: a slider's fill looked exactly
@@ -107,7 +110,7 @@ public final class DropdownScreen extends Screen {
     public void tick() {
         super.tick();
         // Changing the style on the Appearance page lands you in the other menu at once.
-        if (!Theme.dropdown() && minecraft != null) minecraft.setScreen(new CloverScreen("Clover", registry));
+        if (!Theme.dropdown() && minecraft != null) minecraft.gui.setScreen(new CloverScreen("Clover", registry));
     }
 
     // ── what is shown ─────────────────────────────────────────────────────────
@@ -224,7 +227,7 @@ public final class DropdownScreen extends Screen {
                 UiSounds.toggled(com.clover.hud.ChatHudDrag.enabled());
             };
         if (m.id().equals("@menu.appearance"))
-            left = () -> minecraft.setScreen(new SettingsScreen(this, "Clover", CloverScreen.appearance()));
+            left = () -> minecraft.gui.setScreen(new SettingsScreen(this, "Clover", CloverScreen.appearance(false)));
         Runnable middle = m.togglable() ? () -> binding = Keybinds.moduleId(m) : null;
         hits.add(new Hit(x, y, W, ROW, panel, left, openIt, middle, null, m.description()));
         y += ROW;
@@ -254,7 +257,7 @@ public final class DropdownScreen extends Screen {
             y += h;
         }
         if (more) {
-            hits.add(new Hit(x, y, W, SROW, panel, () -> minecraft.setScreen(new SettingsScreen(this, "Clover", m)),
+            hits.add(new Hit(x, y, W, SROW, panel, () -> minecraft.gui.setScreen(new SettingsScreen(this, "Clover", m)),
                     null, null, null, "Colours, text and the rest of this module's settings."));
             y += SROW;
         }
@@ -334,6 +337,7 @@ public final class DropdownScreen extends Screen {
 
     @Override
     public void onClose() {
+        if (!transition.closing()) UiSounds.close();
         if (transition.close()) {
             binding = null;
             dragging = null;
@@ -550,15 +554,15 @@ public final class DropdownScreen extends Screen {
         Hit hit = top(event.x(), event.y());
         if (hit == null) return super.mouseClicked(event, doubleClick);
         front(hit.panel());
-        if (hit.slider() != null && event.button() == 0) {
+        if (hit.slider() != null && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             sliding = hit;
             slide(event.x());
             return true;
         }
         Runnable action = switch (event.button()) {
-            case 0 -> hit.left();
-            case 1 -> hit.right();
-            case 2 -> hit.middle();
+            case InputConstants.MOUSE_BUTTON_LEFT -> hit.left();
+            case InputConstants.MOUSE_BUTTON_RIGHT -> hit.right();
+            case InputConstants.MOUSE_BUTTON_MIDDLE -> hit.middle();
             default -> null;
         };
         if (action != null) action.run();
@@ -625,16 +629,16 @@ public final class DropdownScreen extends Screen {
     public boolean keyPressed(KeyEvent event) {
         if (transition.closing()) return true;
         if (binding != null) {
-            if (event.key() == 256) Keybinds.clear(binding); else Keybinds.set(binding, event.key());
+            if (event.key() == InputConstants.KEY_ESCAPE) Keybinds.clear(binding); else Keybinds.set(binding, event.key());
             binding = null;
             return true;
         }
-        if (event.key() == 259 && !query.isEmpty()) {
+        if (event.key() == InputConstants.KEY_BACKSPACE && !query.isEmpty()) {
             query = query.substring(0, query.length() - 1);
             registry.invalidateSearch();
             return true;
         }
-        if (event.key() == 256 && !query.isEmpty()) {
+        if (event.key() == InputConstants.KEY_ESCAPE && !query.isEmpty()) {
             query = "";
             registry.invalidateSearch();
             return true;

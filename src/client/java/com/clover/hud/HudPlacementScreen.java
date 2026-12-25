@@ -1,5 +1,6 @@
 package com.clover.hud;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.clover.ui.Anim;
 import com.clover.ui.Chrome;
 import com.clover.ui.Draw;
@@ -41,6 +42,8 @@ import java.util.function.IntConsumer;
  * ones too), and the toolbar holds the grid, filters, chat dragging and saved layouts.
  */
 public final class HudPlacementScreen extends Screen {
+    /** In place of the one every Screen is given. */
+    private final net.minecraft.client.gui.Font font = com.clover.ui.CloverFont.get();
 
     private final Screen parent;
 
@@ -121,7 +124,7 @@ public final class HudPlacementScreen extends Screen {
      */
     public static void open() {
         Minecraft mc = Minecraft.getInstance();
-        mc.setScreen(new HudPlacementScreen(mc.screen));
+        mc.gui.setScreen(new HudPlacementScreen(mc.gui.screen()));
     }
 
     /** With nothing up (the hub, between fights) there is nothing to filter to. */
@@ -362,16 +365,16 @@ public final class HudPlacementScreen extends Screen {
 
         label(g, "Anchor", ix, ry);
         int anchor = HudLayout.anchor(id);
-        button(g, "anchor", ix + 46, ry - 2, iw - 46 - 34, 12, HudLayout.ANCHORS.get(anchor) + "  \u25b8", anchor > 0, true, mx, my,
-                k -> change(() -> HudLayout.setAnchor(id, Math.floorMod(anchor + (k == 1 ? -1 : 1), HudLayout.ANCHORS.size()), b[2], b[3], width, height)));
-        button(g, "nearest", x + w - 8 - 32, ry - 2, 32, 12, "Near", false, true, mx, my,
+        button(g, "anchor", ix + 46, ry - 2, iw - 46 - 42, 12, HudLayout.ANCHORS.get(anchor) + "  \u25b8", anchor > 0, true, mx, my,
+                k -> change(() -> HudLayout.setAnchor(id, Math.floorMod(anchor + (k == InputConstants.MOUSE_BUTTON_RIGHT ? -1 : 1), HudLayout.ANCHORS.size()), b[2], b[3], width, height)));
+        button(g, "nearest", x + w - 8 - 40, ry - 2, 40, 12, "Near", false, true, mx, my,
                 k -> change(() -> HudLayout.setAnchor(id, HudLayout.nearestAnchor(b[0], b[1], b[2], b[3], width, height), b[2], b[3], width, height)));
         ry += ROW;
 
         HudLayout.Style st = HudLayout.style(id);
         label(g, "Backing", ix, ry);
         button(g, "bg", ix + 46, ry - 2, iw - 46, 12, HudLayout.BACKGROUNDS.get(st.background()) + "  \u25b8", st.background() > 0, true, mx, my,
-                k -> change(() -> HudLayout.style(id, new HudLayout.Style(Math.floorMod(st.background() + (k == 1 ? -1 : 1), 3), st.opacity(), st.shadow()))));
+                k -> change(() -> HudLayout.style(id, new HudLayout.Style(Math.floorMod(st.background() + (k == InputConstants.MOUSE_BUTTON_RIGHT ? -1 : 1), 3), st.opacity(), st.shadow()))));
         ry += ROW;
 
         label(g, "Opacity", ix, ry);
@@ -855,7 +858,7 @@ public final class HudPlacementScreen extends Screen {
         }
 
         List<Map.Entry<String, int[]>> order = new ArrayList<>(bounds.entrySet());
-        if (event.button() == 0) for (int i = order.size() - 1; i >= 0; i--) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) for (int i = order.size() - 1; i >= 0; i--) {
             String id = order.get(i).getKey();
             int[] b = order.get(i).getValue();
             if (!Gifs.is(id) || Math.abs(mx - b[0] - b[2] - 1) > 5 || Math.abs(my - b[1] - b[3] - 1) > 5) continue;
@@ -870,7 +873,7 @@ public final class HudPlacementScreen extends Screen {
             String id = order.get(i).getKey();
             int[] b = order.get(i).getValue();
             if (mx < b[0] || mx >= b[0] + b[2] || my < b[1] || my >= b[1] + b[3]) continue;
-            if (event.button() == 1) {
+            if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
                 change(() -> HudLayout.reset(id));
                 UiSounds.toggled(false);
                 return true;
@@ -1019,23 +1022,23 @@ public final class HudPlacementScreen extends Screen {
         int key = event.key();
         if (field != null) {
             switch (key) {
-                case 256 -> field = null;                                   // escape: leave the box, keep the old value
-                case 257, 335 -> commitField();                             // enter
-                case 259 -> { if (!fieldText.isEmpty()) fieldText = fieldText.substring(0, fieldText.length() - 1); }
+                case InputConstants.KEY_ESCAPE -> field = null;                                   // escape: leave the box, keep the old value
+                case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> commitField();                             // enter
+                case InputConstants.KEY_BACKSPACE -> { if (!fieldText.isEmpty()) fieldText = fieldText.substring(0, fieldText.length() - 1); }
                 default -> { }
             }
             return true;
         }
         boolean ctrl = event.hasControlDown(), shift = event.hasShiftDown();
-        if (key == 256) {                                                   // escape: the menu first, then back
+        if (key == InputConstants.KEY_ESCAPE) {                                                   // escape: the menu first, then back
             if (presetMenu) { presetMenu = false; return true; }
             if (boxMenu) { boxMenu = false; return true; }
-            minecraft.setScreen(parent);
+            minecraft.gui.setScreen(parent);
             return true;
         }
-        if (ctrl && key == 90) { if (shift) redo(); else undo(); return true; }        // Z
-        if (ctrl && key == 89) { redo(); return true; }                                // Y
-        if (ctrl && key == 65) {                                                       // A: everything shown
+        if (ctrl && key == InputConstants.KEY_Z) { if (shift) redo(); else undo(); return true; }        // Z
+        if (ctrl && key == InputConstants.KEY_Y) { redo(); return true; }                                // Y
+        if (ctrl && key == InputConstants.KEY_A) {                                                       // A: everything shown
             selected.clear();
             selected.addAll(bounds.keySet());
             primary = selected.isEmpty() ? null : selected.getLast();
@@ -1043,10 +1046,10 @@ public final class HudPlacementScreen extends Screen {
         }
         int step = shift ? 10 : 1;
         switch (key) {
-            case 262 -> { nudge(step, 0); return true; }
-            case 263 -> { nudge(-step, 0); return true; }
-            case 264 -> { nudge(0, step); return true; }
-            case 265 -> { nudge(0, -step); return true; }
+            case InputConstants.KEY_RIGHT -> { nudge(step, 0); return true; }
+            case InputConstants.KEY_LEFT -> { nudge(-step, 0); return true; }
+            case InputConstants.KEY_DOWN -> { nudge(0, step); return true; }
+            case InputConstants.KEY_UP -> { nudge(0, -step); return true; }
             default -> { }
         }
         return super.keyPressed(event);

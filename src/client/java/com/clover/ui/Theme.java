@@ -32,7 +32,7 @@ public final class Theme {
             TEXT = 7, MUTED = 8, DIM = 9, ACCENT = 10, ACCENT2 = 11, POS = 12, NEG = 13, OBS = 14, CROWN = 15,
             COUNT = 16;
 
-    private static Palette current = Palette.SLIME;
+    private static Palette current = Palette.CLOVER;
     private static final int[] from = new int[COUNT], to = new int[COUNT], shown = new int[COUNT];
     private static long changedAt = Long.MIN_VALUE;
     /** The last frame's blend, so a frame of a few hundred reads blends once, not per read. */
@@ -40,7 +40,7 @@ public final class Theme {
     private static boolean settled = true;
 
     /** How long a palette change takes to wash across the interface. */
-    public static final float THEME_MS = 460f;
+    public static final float THEME_MS = 200f;
 
     static {
         fill(to, current);
@@ -72,7 +72,7 @@ public final class Theme {
     }
 
     public static List<Palette> palettes() {
-        return Palette.ALL;
+        return ThemeProfiles.palettes();
     }
 
     /** Switch palette, cross-fading every token from what is on screen now. */
@@ -145,8 +145,19 @@ public final class Theme {
     public static int pos()     { return tok(POS); }
     public static int neg()     { return tok(NEG); }
     public static int obs()     { return tok(OBS); }
-    /** The mascot's crown, the one brand colour that is not the accent. */
+    /** A theme's trim, the one brand colour that is not the accent. */
     public static int crown()   { return tok(CROWN); }
+
+    /** The few colours a theme lends its icons and charts, in turn. */
+    public static int tint(int i) {
+        return switch (Math.floorMod(i, 5)) {
+            case 0 -> accent();
+            case 1 -> crown();
+            case 2 -> obs();
+            case 3 -> Draw.lerp(accent2(), text(), .25f);
+            default -> pos();
+        };
+    }
 
     public static Palette.Motif motif() { return current.motif(); }
 
@@ -158,9 +169,9 @@ public final class Theme {
     /** A wash of accent, for selected rows and enabled cards. */
     public static int accentSoft() { return Draw.alpha(accent(), .14f); }
     /** A module card at rest. */
-    public static int card() { return Draw.alpha(raised(), .62f); }
+    public static int card() { return Draw.alpha(raised(), .42f); }
     /** A module card under the cursor. */
-    public static int cardHot() { return Draw.alpha(hover(), .78f); }
+    public static int cardHot() { return Draw.alpha(hover(), .62f); }
     /** A card's rim at rest. */
     public static int border() { return Draw.alpha(line(), .72f); }
     /** A rim being pointed at. */
@@ -177,20 +188,21 @@ public final class Theme {
      * hard edge that makes the panel look pasted on rather than sitting above.
      */
     public static int scrim() {
-        return current.light() ? 0x99202020 : Draw.alpha(Draw.lerp(bg(), 0xFF000000, .6f), .70f);
+        return current.light() ? 0x99202020 : Draw.alpha(Draw.lerp(bg(), 0xFF000000, .6f), .70f * dim);
     }
 
-    /** Low enough to see: at 92% a near-black panel read as solid, and nobody could tell it had changed. */
-    public static final float DEFAULT_OPACITY = 0.86f;
+    /** Glass: the blurred game shows through, and text on it still reads over a bright sky. */
+    public static final float DEFAULT_OPACITY = 0.70f;
+    public static final float MIN_OPACITY = 0.4f;
     private static float panelOpacity = DEFAULT_OPACITY;
 
-    /** How solid the menu's own panel is, 0..1. Cards on it stay solid, so text never loses contrast. */
+    /** How solid the menu's own panel is, 0..1. Cards on it are a second, denser pane. */
     public static float panelOpacity() {
         return panelOpacity;
     }
 
     public static void panelOpacity(float value) {
-        panelOpacity = Math.max(0.5f, Math.min(1f, value));
+        panelOpacity = Math.max(MIN_OPACITY, Math.min(1f, value));
     }
 
     /**
@@ -213,6 +225,17 @@ public final class Theme {
     public static int panel() {
         return Draw.alpha(bg(), panelOpacity);
     }
+
+    private static float dim = 1f;
+    private static boolean light = true;
+
+    /** How much the game darkens behind the menu, 0..1. */
+    public static float backgroundDim() { return dim; }
+    public static void backgroundDim(float value) { dim = Math.max(0f, Math.min(1f, value)); }
+
+    /** Whether glass catches a soft light where the cursor is. */
+    public static boolean cursorLight() { return light; }
+    public static void cursorLight(boolean on) { light = on; }
 
     // ── motion ────────────────────────────────────────────────────────────────
 
@@ -260,19 +283,19 @@ public final class Theme {
     public static int panelY(int screenH) { return (screenH - panelH(screenH)) / 2; }
 
     /**
-     * Corners. Tighter than the first generation's 10/14: large radii on every box is what
-     * made it read as a generic dashboard. Panels get a soft corner, controls a small one.
+     * Corners, soft like poured glass: a panel's is the largest, a card's sits inside it, and
+     * a control's inside that.
      */
-    public static final int RADIUS      = 6;
-    public static final int RADIUS_LG   = 9;
-    public static final int RADIUS_SM   = 4;
+    public static final int RADIUS      = 8;
+    public static final int RADIUS_LG   = 14;
+    public static final int RADIUS_SM   = 5;
     public static final int PANEL_INSET = 26;
     public static final int SIDEBAR_W   = 150;
     public static final int HEADER_H    = 42;
     public static final int PAD         = 14;
     public static final int GAP         = 6;
     public static final int CARD_H      = 66;
-    public static final int CARD_MIN_W  = 156;
+    public static final int CARD_MIN_W  = 132;
     public static final int SECTION_H   = 22;
     public static final int NAV_H       = 20;
     public static final int NAV_GAP     = 1;
@@ -286,7 +309,7 @@ public final class Theme {
     public static final float EASE_FAST = 16f;
     public static final float EASE_SLOW = 9f;
     /** Milliseconds for things that travel (scroll, a body opening, a panel sliding): see Anim.glide. */
-    public static final float GLIDE_MS = 240f;
+    public static final float GLIDE_MS = 190f;
     /** Opening and closing a menu. */
-    public static final float OPEN_MS = 260f, CLOSE_MS = 150f;
+    public static final float OPEN_MS = 200f, CLOSE_MS = 150f;
 }

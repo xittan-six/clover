@@ -26,7 +26,6 @@ public final class ModuleRegistry {
     private List<Module> presentation;
     private final Map<String, String> aliases = new LinkedHashMap<>();
     private final Set<String> favorites = new LinkedHashSet<>();
-    private String browserView;
     public static final String FAVORITES = "@favorites";
     private record Filter(String category, String query, boolean favorites) { }
     private final Map<Filter, Map<String, List<Module>>> filters = new LinkedHashMap<>();
@@ -106,7 +105,6 @@ public final class ModuleRegistry {
         aliases.clear();
         aliases.putAll(searchAliases);
         favorites.addAll(defaults);
-        browserView = favorites.isEmpty() ? null : FAVORITES;
         categorySnapshot = null;
         invalidateSearch();
     }
@@ -118,8 +116,6 @@ public final class ModuleRegistry {
         if (!favorites.remove(id)) favorites.add(id);
         invalidateSearch();
     }
-    public String browserView() { return browserView; }
-    public void browserView(String view) { browserView = view; }
 
     public void loadBrowserState(Properties properties) {
         String saved = properties.getProperty("browser.favorites");
@@ -127,14 +123,11 @@ public final class ModuleRegistry {
             favorites.clear();
             for (String id : saved.split(",")) if (!id.isBlank()) favorites.add(id);
         }
-        browserView = properties.getProperty("browser.view", browserView);
-        if ("@all".equals(browserView)) browserView = null;
         invalidateSearch();
     }
 
     public void saveBrowserState(Properties properties) {
         properties.setProperty("browser.favorites", String.join(",", favorites));
-        properties.setProperty("browser.view", browserView == null ? "@all" : browserView);
     }
 
     /** Categories in the order they first appear, so the sidebar needs no config. */

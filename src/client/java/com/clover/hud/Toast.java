@@ -185,12 +185,12 @@ public final class Toast {
     public static void draw(GuiGraphicsExtractor g) {
         if (live.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.options.hideGui) return;
+        if (mc.player == null || mc.gui.hud.isHidden()) return;
 
         live.removeIf(Entry::done);
         if (live.isEmpty()) return;
 
-        Font font = mc.font;
+        Font font = com.clover.ui.CloverFont.get();
         int screenW = mc.getWindow().getGuiScaledWidth();
         int screenH = mc.getWindow().getGuiScaledHeight();
 

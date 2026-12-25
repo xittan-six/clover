@@ -1,0 +1,340 @@
+package com.clover.ui;
+
+import com.clover.PlayStats;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The page the menu opens on: who you are, how much you have played, what is new, and how
+ * Clover is set up. Every number is counted by {@link PlayStats} or read from the menu.
+ */
+final class ProfileView {
+    enum Go { NONE, FEATURES, KEYBINDS, APPEARANCE, HUD }
+
+    private static final int GAP = 6, PAD = 10, HERO_H = 50, TILE_H = 46, CHART_H = 136, FOOT_H = 132, ROW = 19;
+    /** Narrower than this and the paired cards stack. */
+    private static final int WIDE = 400;
+    private static final int DAYS = 30;
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH);
+
+    private record Release(String version, String title, List<String> notes) { }
+    private static final List<Release> RELEASES = List.of(
+            new Release("v0.10.0", "Updates", List.of(
+                    "Clover updates itself from GitHub when you close the game",
+                    "Find it under General")),
+            new Release("v0.9.1", "The End", List.of(
+                    "Ender Node Glow has its own section, The End",
+                    "The glow is gone the moment a node is mined")),
+            new Release("v0.9.0", "Storage screen", List.of(
+                    "Every ender chest page and backpack on one screen, with a search",
+                    "The beach ball circle only shows while a ball is in the air")),
+            new Release("v0.8.0", "Beach Ball Helper", List.of(
+                    "A circle on the ground where a beach ball will land, seen through players",
+                    "Find it under Year of the Seal")),
+            new Release("v0.7.2", "Symbols", List.of(
+                    "Clover's own drawings of SkyBlock's symbols, over 60 of them",
+                    "Places and Magic Find are read again after Hypixel changed its symbols")),
+            new Release("v0.7.1", "Out of the way", List.of(
+                    "The HUD hides while the tab list is open and stays behind other screens")),
+            new Release("v0.7.0", "Your own alerts", List.of(
+                    "Pick words in chat to be alerted about",
+                    "Storage pages are found by their place in the menu",
+                    "Typing works again in the menu's search",
+                    "A square style for rarity outlines")),
+            new Release("v0.6.4", "Moving scoreboard", List.of(
+                    "Put your own picture or GIF on the scoreboard")),
+            new Release("v0.6.3", "In the corner", List.of(
+                    "The calculator button sits at the bottom left of the screen")),
+            new Release("v0.6.2", "Times", List.of(
+                    "Type x to multiply in the calculator")),
+            new Release("v0.6.1", "Clean slate", List.of(
+                    "Press C to clear the calculator")),
+            new Release("v0.6.0", "Do the math", List.of(
+                    "A scientific calculator in your inventory")),
+            new Release("v0.5.3", "In your colors", List.of(
+                    "Keybind profile buttons wear your theme's colors",
+                    "Control-click a chat message to copy it")),
+            new Release("v0.5.2", "Small boxes", List.of(
+                    "Keybind profile buttons can be one-letter boxes")),
+            new Release("v0.5.1", "Keybind profiles", List.of(
+                    "Switch, rename and add sets of keys from your inventory")),
+            new Release("v0.5.0", "Make it yours", List.of(
+                    "Custom Scoreboard: colors, title, size and lines",
+                    "Custom Inventory: your picture or GIF, and slot backings")),
+            new Release("v0.4.1", "In tune", List.of(
+                    "Every theme has its own clover",
+                    "Every theme plays its own instrument")),
+            new Release("v0.4.0", "Crests", List.of(
+                    "Every theme redrawn, each with its own emblem",
+                    "Make, name and save your own themes")),
+            new Release("v0.3.3", "Your own node glow", List.of(
+                    "Style, size, outline, pulse and range for Ender Node Glow")),
+            new Release("v0.3.2", "New Ender Node block", List.of(
+                    "Ender Node Glow knows the new purple block")),
+            new Release("v0.3.1", "Ender Node glow", List.of(
+                    "Ender Nodes glow in The End",
+                    "Slayer, End and dungeon features removed")),
+            new Release("v0.3.0", "Hypixel helpers", List.of(
+                    "Mining, pet, armor and cooldown readouts",
+                    "Drop alerts, chat copy and command binds",
+                    "Storage preview and search, slot locks, camera and visual options")),
+            new Release("v0.2.1", "Feature boxes", List.of(
+                    "Features are boxes with descriptions")),
+            new Release("v0.2.0", "The glass update", List.of(
+                    "Forest-green liquid glass panels",
+                    "Profile page with your play time",
+                    "Keybind editor with a keyboard and mouse",
+                    "A settings page for every feature",
+                    "New sliders and advanced settings")),
+            new Release("v0.1.0", "First sprout", List.of(
+                    "The Clover menu, themes and search",
+                    "Ping / TPS readout and Screen GIFs",
+                    "HUD editor")));
+
+    private final ModuleRegistry registry;
+    private final Anim[] tiles = new Anim[5], rows = new Anim[4], chips = new Anim[RELEASES.size()];
+    private int release;
+    private long shownAt = System.nanoTime();
+
+    ProfileView(ModuleRegistry registry) {
+        this.registry = registry;
+        for (Anim[] group : new Anim[][]{tiles, rows, chips}) for (int i = 0; i < group.length; i++) group[i] = new Anim(0);
+    }
+
+    /** Draw the charts in again. */
+    void restart() { shownAt = System.nanoTime(); }
+
+    private static boolean wide(int w) { return w >= WIDE; }
+    private static int left(int w) { return wide(w) ? Math.round((w - GAP) * .59f) : w; }
+
+    static int height(int w) {
+        int pairs = CHART_H + GAP + FOOT_H;
+        return HERO_H + GAP + TILE_H + GAP + (wide(w) ? pairs : pairs * 2 + GAP);
+    }
+
+    private static int chartY(int y) { return y + HERO_H + GAP + TILE_H + GAP; }
+    private static int mixX(int x, int w) { return wide(w) ? x + left(w) + GAP : x; }
+    private static int mixY(int y, int w) { return wide(w) ? chartY(y) : chartY(y) + CHART_H + GAP; }
+    private static int notesY(int y, int w) { return mixY(y, w) + CHART_H + GAP; }
+    private static int setupY(int y, int w) { return wide(w) ? notesY(y, w) : notesY(y, w) + FOOT_H + GAP; }
+    private static int sideW(int w) { return wide(w) ? w - left(w) - GAP : w; }
+
+    void draw(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my, Chrome.Tip tip) {
+        hero(g, font, x, y, w);
+        numbers(g, font, x, y + HERO_H + GAP, w, mx, my);
+        g.nextStratum();
+        activity(g, font, x, chartY(y), left(w), mx, my, tip);
+        g.nextStratum();
+        mix(g, font, mixX(x, w), mixY(y, w), sideW(w));
+        g.nextStratum();
+        notes(g, font, x, notesY(y, w), left(w), mx, my);
+        g.nextStratum();
+        setup(g, font, mixX(x, w), setupY(y, w), sideW(w), mx, my);
+    }
+
+    private static void title(GuiGraphicsExtractor g, Font font, String title, String sub, int x, int y, int w) {
+        Draw.textBold(g, font, title, x + PAD, y + 9, Theme.text());
+        Draw.text(g, font, Draw.fit(font, sub, w - PAD * 2), x + PAD, y + 20, Theme.muted());
+    }
+
+    private void hero(GuiGraphicsExtractor g, Font font, int x, int y, int w) {
+        Minecraft mc = Minecraft.getInstance();
+        Chrome.card(g, x, y, w, HERO_H, 0);
+        Draw.gradient(g, x, y, w, HERO_H, Theme.RADIUS, Draw.alpha(Theme.accent(), .16f), Draw.alpha(Theme.accent(), 0f), false);
+        int face = 30, fx = x + PAD, fy = y + (HERO_H - face) / 2;
+        Draw.roundedRect(g, fx - 2, fy - 2, face + 4, face + 4, 5, Draw.alpha(Theme.accent(), .5f));
+        var skin = mc.player != null ? mc.player.getSkin() : DefaultPlayerSkin.get(mc.getGameProfile());
+        PlayerFaceExtractor.extractRenderState(g, skin, fx, fy, face, Draw.faded(0xFFFFFFFF));
+
+        String place = PlayStats.place(), where = place == null ? "Main menu" : place;
+        int rightW = Math.max(Draw.boldWidth(font, where), font.width("Playing now"));
+        int tx = fx + face + 10, room = x + w - PAD - rightW - 14 - tx;
+        String hello = "Welcome back, " + mc.getUser().getName();
+        if (Draw.title(null, font, hello, 0, 0, 0) > room) hello = mc.getUser().getName();
+        Draw.title(g, font, Draw.fitBold(font, hello, Math.round(room / Draw.displayScale())), tx, y + 10, Theme.text());
+        double today = PlayStats.today();
+        Draw.text(g, font, Draw.fit(font, today < 60 ? "Good luck out there today." : "You've played for " + PlayStats.time(today) + " today.", room),
+                tx, y + 29, Theme.muted());
+        int rx = x + w - PAD;
+        Draw.textRight(g, font, place == null ? "You're in" : "Playing now", rx, y + 14, Theme.label());
+        Draw.textBold(g, font, where, rx - Draw.boldWidth(font, where), y + 26, Theme.accent());
+    }
+
+    private void numbers(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my) {
+        int on = 0, all = 0;
+        for (List<Module> group : registry.grouped(null, "").values()) for (Module m : group) if (m.togglable()) {
+            all++;
+            if (m.isEnabled()) on++;
+        }
+        int streak = PlayStats.streak();
+        String[] names = {"Play time", "Today", "Sessions", "Streak", "Features"};
+        String[] values = {PlayStats.time(PlayStats.total()), PlayStats.time(PlayStats.today()), Integer.toString(PlayStats.sessions()),
+                streak + (streak == 1 ? " day" : " days"), on + " of " + all};
+        int[] icons = {MenuIcons.CLOCK, MenuIcons.CALENDAR, MenuIcons.PLAY, MenuIcons.FLAME, MenuIcons.CLOVER};
+        for (int i = 0; i < 5; i++) {
+            int tx = tileX(x, w, i), tw = tileX(x, w, i + 1) - GAP - tx;
+            float h = tiles[i].to(Chrome.contains(tx, y, tw, TILE_H, mx, my) ? 1 : 0, Theme.EASE_FAST);
+            g.nextStratum();
+            Chrome.card(g, tx, y, tw, TILE_H, h);
+            int tint = Theme.tint(i);
+            // On a small menu the name matters more than its picture.
+            boolean pictured = tw >= 78;
+            if (pictured) {
+                Draw.roundedRect(g, tx + 8, y + 7, 16, 16, Theme.RADIUS_SM, Draw.alpha(tint, .14f + .1f * h));
+                MenuIcons.icon(g, icons[i], tx + 10, y + 9, tint);
+            }
+            Draw.text(g, font, Draw.fit(font, names[i], tw - (pictured ? 32 : 10)), tx + (pictured ? 29 : 8), y + 11, pictured ? Theme.muted() : tint);
+            Draw.title(g, font, Draw.fitBold(font, values[i], Math.round((tw - 14) / Draw.displayScale())), tx + 8, y + 28, Theme.text());
+        }
+    }
+
+    private static int tileX(int x, int w, int i) { return x + Math.round((w + GAP) * i / 5f); }
+
+    /** Play time for the last thirty days, as a smooth line that never dips below what was played. */
+    private void activity(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my, Chrome.Tip tip) {
+        Chrome.card(g, x, y, w, CHART_H, 0);
+        title(g, font, "Activity", "Play time over the last 30 days", x, y, w);
+        LocalDate first = LocalDate.now().minusDays(DAYS - 1);
+        double[] hours = new double[DAYS];
+        double most = 0;
+        for (int i = 0; i < DAYS; i++) most = Math.max(most, hours[i] = PlayStats.on(first.plusDays(i)) / 3600);
+        int top = 1;
+        while (top < most) top = top < 2 ? 2 : top < 4 ? 4 : top + 4;
+        int cx = x + PAD + 20, cw = w - PAD * 2 - 24, cy = y + 42, ch = CHART_H - 42 - 24, base = cy + ch;
+        for (int i = 0; i <= 2; i++) {
+            int ly = base - ch * i / 2;
+            Draw.rect(g, cx, ly, cw, 1, Draw.alpha(Theme.line(), i == 0 ? .9f : .45f));
+            String label = i == 0 ? "0" : top == 1 && i == 1 ? "30m" : top * i / 2 + "h";
+            Draw.textRight(g, font, label, cx - 5, ly - 4, Theme.dim());
+        }
+        float grow = Anim.outCubic(Anim.since(shownAt, 200));
+        int steps = Math.max(DAYS, cw / 2);
+        float[] xs = new float[steps + 1], ys = new float[steps + 1];
+        for (int i = 0; i <= steps; i++) {
+            float at = (float) i / steps * (DAYS - 1);
+            int day = Math.min(DAYS - 2, (int) at);
+            // Eased between days rather than splined, so the line cannot overshoot a quiet day.
+            float t = at - day, e = t * t * (3 - 2 * t);
+            xs[i] = cx + at * cw / (DAYS - 1);
+            ys[i] = base - (float) ((hours[day] + (hours[day + 1] - hours[day]) * e) / top * ch) * grow;
+        }
+        Mesh.area(g, xs, ys, base, Draw.alpha(Theme.accent(), .30f), Draw.alpha(Theme.accent(), .02f));
+        Mesh.line(g, xs, ys, 1.4f, Theme.accent());
+        Draw.text(g, font, DAY.format(first), cx, base + 7, Theme.dim());
+        Draw.textCentered(g, font, DAY.format(first.plusDays(DAYS / 2)), cx + cw / 2, base + 7, Theme.dim());
+        Draw.textRight(g, font, "Today", cx + cw, base + 7, Theme.dim());
+        if (Chrome.contains(cx - 3, cy - 4, cw + 6, ch + 8, mx, my)) {
+            int day = Math.max(0, Math.min(DAYS - 1, Math.round((mx - cx) * (DAYS - 1f) / cw)));
+            int px = cx + Math.round(day * cw / (DAYS - 1f)), py = base - (int) Math.round(hours[day] / top * ch * grow);
+            Draw.rect(g, px, cy, 1, ch, Draw.alpha(Theme.text(), .18f));
+            Draw.roundedRect(g, px - 3, py - 3, 7, 7, 3, Draw.alpha(Theme.accent(), .3f));
+            Draw.roundedRect(g, px - 2, py - 2, 5, 5, 2, Theme.text());
+            String text = DAY.format(first.plusDays(day)) + "  " + PlayStats.time(hours[day] * 3600);
+            int bw = font.width(text) + 12, bx = Math.max(x + 4, Math.min(px - bw / 2, x + w - 4 - bw)), by = Math.max(y + 30, py - 22);
+            g.nextStratum();
+            Draw.box(g, bx, by, bw, 15, Theme.RADIUS_SM, Theme.surface(), Draw.alpha(Theme.accent(), .6f));
+            Draw.text(g, font, text, bx + 6, by + 4, Theme.text());
+        }
+    }
+
+    /** Where the time went, as a ring and a list. */
+    private void mix(GuiGraphicsExtractor g, Font font, int x, int y, int w) {
+        Chrome.card(g, x, y, w, CHART_H, 0);
+        title(g, font, "Time by place", "Since you installed Clover", x, y, w);
+        // Beside a narrow list the ring shrinks and times keep only their larger unit.
+        boolean narrow = w < 210;
+        float outer = narrow ? 25 : 35, inner = narrow ? 18 : 26, cx = x + PAD + outer, cy = y + 38 + (CHART_H - 46) / 2f;
+        double total = PlayStats.total();
+        Mesh.slice(g, cx, cy, inner, outer, 0, 1, Draw.alpha(Theme.line(), .5f));
+        float grow = Anim.outCubic(Anim.since(shownAt, 200)), at = 0;
+        int lx = Math.round(cx + outer) + (narrow ? 8 : 12), right = x + w - PAD, ly = Math.round(cy) - 2 * 17 + 4;
+        for (int i = 0; i < PlayStats.PLACES.size(); i++) {
+            String name = PlayStats.PLACES.get(i);
+            double s = PlayStats.in(name);
+            float share = total <= 0 ? 0 : (float) (s / total);
+            int tint = Theme.tint(i);
+            // A hair of space between slices, unless one place has the whole ring.
+            float gap = share > .995f ? 0 : .006f;
+            if (share > 0) Mesh.slice(g, cx, cy, inner, outer, (at + gap / 2) * grow, (at + share - gap / 2) * grow, tint);
+            at += share;
+            Draw.roundedRect(g, lx, ly + i * 17 + 1, 6, 6, 3, tint);
+            String time = narrow ? PlayStats.time(s).split(" ")[0] : PlayStats.time(s);
+            int tw = font.width(time);
+            Draw.textRight(g, font, time, right, ly + i * 17, s > 0 ? Theme.text() : Theme.dim());
+            Draw.text(g, font, Draw.fit(font, name, right - tw - 6 - lx - 11), lx + 11, ly + i * 17, Theme.muted());
+        }
+        String sum = narrow ? PlayStats.time(total).split(" ")[0] : PlayStats.time(total);
+        Draw.textBold(g, font, sum, Math.round(cx) - Draw.boldWidth(font, sum) / 2, Math.round(cy) - 4, Theme.text());
+    }
+
+    private static int chipX(Font font, int x, int i) {
+        int cx = x + PAD;
+        for (int k = 0; k < i; k++) cx += font.width(RELEASES.get(k).version()) + 16;
+        return cx;
+    }
+
+    /** How many version tags fit across the card, newest first. */
+    private static int chipsShown(Font font, int w) {
+        int n = 1;
+        while (n < RELEASES.size() && chipX(font, 0, n) + font.width(RELEASES.get(n).version()) + 12 <= w - PAD) n++;
+        return n;
+    }
+
+    private void notes(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my) {
+        Chrome.card(g, x, y, w, FOOT_H, 0);
+        Draw.textBold(g, font, "What's new", x + PAD, y + 9, Theme.text());
+        for (int i = 0, n = chipsShown(font, w); i < n; i++) {
+            String v = RELEASES.get(i).version();
+            int cx = chipX(font, x, i), cw = font.width(v) + 12;
+            float h = chips[i].to(Chrome.contains(cx, y + 23, cw, 15, mx, my) ? 1 : 0, Theme.EASE_FAST);
+            Draw.roundedRect(g, cx, y + 23, cw, 15, Theme.RADIUS_SM,
+                    i == release ? Draw.alpha(Theme.accent(), .24f) : Draw.alpha(Theme.hover(), .4f + .4f * h));
+            Draw.text(g, font, v, cx + 6, y + 27, i == release ? Theme.accent() : Draw.lerp(Theme.muted(), Theme.text(), h));
+        }
+        Release r = RELEASES.get(release);
+        Draw.textBold(g, font, r.title(), x + PAD, y + 47, Theme.text());
+        for (int i = 0; i < r.notes().size(); i++) {
+            Draw.leaf(g, x + PAD + 3, y + 64 + i * 13, 7, Theme.accent());
+            Draw.text(g, font, Draw.fit(font, r.notes().get(i), w - PAD * 2 - 12), x + PAD + 12, y + 61 + i * 13, Theme.muted());
+        }
+    }
+
+    private void setup(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my) {
+        Chrome.card(g, x, y, w, FOOT_H, 0);
+        title(g, font, "Your setup", "Jump to any of these", x, y, w);
+        int bound = Keybinds.all().size() + 1;
+        String[] names = {"Theme", "Keybinds", "HUD layout", "Features"};
+        String[] values = {Theme.palette().name(), bound + " set", "Edit", "Browse"};
+        int[] icons = {MenuIcons.PALETTE, MenuIcons.KEYBOARD, MenuIcons.MOVE, MenuIcons.GRID};
+        for (int i = 0; i < names.length; i++) {
+            int ry = y + 36 + i * (ROW + 3);
+            float h = rows[i].to(Chrome.contains(x + 6, ry, w - 12, ROW, mx, my) ? 1 : 0, Theme.EASE_FAST);
+            Draw.roundedRect(g, x + 6, ry, w - 12, ROW, Theme.RADIUS_SM, Draw.alpha(Theme.hover(), .22f + .5f * h));
+            MenuIcons.icon(g, icons[i], x + 11, ry + 4, Theme.tint(i));
+            Draw.text(g, font, names[i], x + 29, ry + 6, Draw.lerp(Theme.muted(), Theme.text(), h));
+            int nudge = Math.round(2 * h);
+            MenuIcons.arrow(g, x + w - 21 + nudge, ry + 4, MenuIcons.Arrow.RIGHT, Draw.lerp(Theme.dim(), Theme.accent(), h));
+            Draw.textRight(g, font, Draw.fit(font, values[i], w - 60 - font.width(names[i])), x + w - 25, ry + 6, Theme.text());
+        }
+    }
+
+    /** What a click on the page asks for. */
+    Go click(Font font, int x, int y, int w, int mx, int my) {
+        for (int i = 0, n = chipsShown(font, left(w)); i < n; i++)
+            if (Chrome.contains(chipX(font, x, i), notesY(y, w) + 23, font.width(RELEASES.get(i).version()) + 12, 15, mx, my)) release = i;
+        Go[] go = {Go.APPEARANCE, Go.KEYBINDS, Go.HUD, Go.FEATURES};
+        for (int i = 0; i < go.length; i++)
+            if (Chrome.contains(mixX(x, w) + 6, setupY(y, w) + 36 + i * (ROW + 3), sideW(w) - 12, ROW, mx, my)) return go[i];
+        if (Chrome.contains(tileX(x, w, 4), y + HERO_H + GAP, w / 5, TILE_H, mx, my)) return Go.FEATURES;
+        return Go.NONE;
+    }
+}

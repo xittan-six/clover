@@ -45,7 +45,7 @@ public final class TrackerHud {
         // and underlined then.
         boolean clickable = state.length() > 2 && state.startsWith("[") && state.endsWith("]");
         String shownState = clickable ? state.substring(1, state.length() - 1) : state;
-        if (clickable && net.minecraft.client.Minecraft.getInstance().screen != null) shownState = "§n" + shownState;
+        if (clickable && net.minecraft.client.Minecraft.getInstance().gui.screen() != null) shownState = "§n" + shownState;
 
         // Rows that carry an amount and a price get one column for each, lined up down the
         // readout. As one right-aligned string, "37.6k Flawed · 613.6M" and "3 · 240M"

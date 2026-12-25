@@ -2,7 +2,6 @@ package com.clover.ui;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * How a button feels, in one place.
@@ -35,8 +34,8 @@ public final class Btn {
     private static final float PRESS_SHRINK = .05f;
     /** How far past its size a button springs on release. */
     private static final float SPRING = .07f;
-    private static final float SPRING_MS = 300f;
-    private static final float FLASH_MS = 380f;
+    private static final float SPRING_MS = 200f;
+    private static final float FLASH_MS = 200f;
 
     private static final Anim HELD = new Anim(0f);
     private static boolean wasDown;
@@ -46,8 +45,7 @@ public final class Btn {
         Minecraft mc = Minecraft.getInstance();
         // No game in the geometry checks: nothing is ever held there.
         if (mc == null || mc.getWindow() == null) return false;
-        return GLFW.glfwGetMouseButton(mc.getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT)
-                == GLFW.GLFW_PRESS;
+        return Keybinds.buttonDown(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
     }
 
     /**

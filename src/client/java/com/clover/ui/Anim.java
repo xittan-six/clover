@@ -155,11 +155,12 @@ public final class Anim {
 
     /**
      * Progress of something that started at {@code startNs} and lasts {@code ms}, already
-     * scaled by the Animations setting: 1 at once when animations are off.
+     * scaled by the Animations setting: 1 at once when animations are off. Long.MIN_VALUE is
+     * "never started", which reads as finished; subtracting it would overflow to not begun.
      */
     public static float since(long startNs, float ms) {
         ms *= Theme.motionScale();
-        if (ms <= 0f) return 1f;
+        if (ms <= 0f || startNs == Long.MIN_VALUE) return 1f;
         return Math.max(0f, Math.min(1f, (System.nanoTime() - startNs) / 1e6f / ms));
     }
 

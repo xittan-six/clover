@@ -99,7 +99,12 @@ public sealed interface Setting {
      * A colour, as 0xFFRRGGBB, or {@link #CHROMA} for one that runs through every hue.
      * Drawn as a swatch with its hex; clicking it opens a picker under the row.
      */
-    record Color(String label, String description, IntSupplier get, IntConsumer set) implements Setting {
+    record Color(String label, String description, IntSupplier get, IntConsumer set, boolean chroma) implements Setting {
+
+        /** One that can also run through every hue. */
+        public Color(String label, String description, IntSupplier get, IntConsumer set) {
+            this(label, description, get, set, true);
+        }
 
         /** No real colour is transparent black, so it is free to mean "all of them". */
         public static final int CHROMA = 0;
@@ -181,12 +186,17 @@ public sealed interface Setting {
     record Bind(String id, String name, String where, String group) {
     }
 
-    /** Not a control - a heading that breaks a long page into groups. */
-    record Section(String label) implements Setting {
-        @Override
-        public String description() {
-            return "";
-        }
+    /**
+     * Not a control - a heading that breaks a long page into groups.
+     *
+     * @param advanced starts folded, for what most people never need to touch
+     */
+    record Section(String label, String description, boolean advanced) implements Setting {
+        public Section(String label) { this(label, "", false); }
+        public Section(String label, String description) { this(label, description, false); }
+
+        /** The fold at the foot of a page. */
+        public static Section advanced(String description) { return new Section("Advanced", description, true); }
     }
 
     /**

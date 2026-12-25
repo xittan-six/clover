@@ -26,7 +26,40 @@ public final class FeatureCatalog {
         Catalog c = new Catalog(registry);
         c.single("hud.stats", "General");
         c.single("visual.gifs", "General");
-        c.finish(List.of("hud.stats", "visual.gifs"));
+        c.single("visual.windowOpacity", "General");
+        c.single("qol.commands", "General");
+        c.single("clover.updates", "General");
+        c.single("hud.scoreboard", "HUD");
+        c.single("hud.armor", "HUD");
+        c.single("hud.pet", "HUD");
+        c.single("hud.cooldowns", "HUD");
+        c.single("hud.inventoryPreview", "HUD");
+        c.single("visual.camera", "Visual");
+        c.single("visual.animations", "Visual");
+        c.single("visual.noItemReset", "Visual");
+        c.single("visual.fullbright", "Visual");
+        c.single("visual.noFog", "Visual");
+        c.single("visual.explosionParticles", "Visual");
+        c.single("qol.damage", "Visual");
+        c.single("visual.etherwarp", "Visual");
+        c.single("inventory.style", "Inventory");
+        c.single("inventory.keyProfiles", "Inventory");
+        c.single("inventory.calculator", "Inventory");
+        c.single("storage.view", "Inventory");
+        c.single("storage.preview", "Inventory");
+        c.single("inventory.slotLock", "Inventory");
+        c.single("visual.rarity", "Inventory");
+        c.single("qol.auctionTotal", "Inventory");
+        c.single("alerts", "Chat & Alerts");
+        c.single("chat.drops", "Chat & Alerts");
+        c.single("qol.copychat", "Chat & Alerts");
+        c.single("chat.spam", "Chat & Alerts");
+        c.single("hud.commissions", "Mining");
+        c.single("hud.powder", "Mining");
+        c.single("hud.forge", "Mining");
+        c.single("visual.enderNodes", "The End");
+        c.single("events.beachBall", "Year of the Seal");
+        c.finish(List.of("hud.stats", "visual.gifs", "hud.cooldowns", "alerts", "storage.preview"));
     }
 
     /** Refreshed only when a child list changes; command rows remain editable after grouping. */
@@ -66,7 +99,7 @@ public final class FeatureCatalog {
                 keys.add(new Setting.KeyAction(Keybinds.moduleId(module), module.title() + " key",
                         "Assign a shortcut for " + module.title() + ".", "Toggle", module::toggle));
         if (keys.isEmpty()) return;
-        settings.add(new Setting.Section("Keybinds"));
+        settings.add(new Setting.Section("Keybinds", "A shortcut for each switch on this page.", true));
         settings.addAll(keys);
     }
 
@@ -93,13 +126,8 @@ public final class FeatureCatalog {
         private void single(String id, String category) { single(id, category, null, null); }
         private void single(String id, String category, String title, String description) {
             Module old = require(id);
-            List<Setting> settings = old.group() ? old.settings() : live(List.of(old), () -> {
-                List<Setting> result = new ArrayList<>(old.settings());
-                keys(result, List.of(old));
-                return result;
-            });
             entries.add(new Module(id, title == null ? old.title() : title, description == null ? old.description() : description,
-                    category, old.enabled(), old.setEnabled(), settings));
+                    category, old.enabled(), old.setEnabled(), old.settings()));
             aliases.put(id, old.title() + " " + old.category());
         }
 

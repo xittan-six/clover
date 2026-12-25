@@ -1,5 +1,6 @@
 package com.clover.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.font.TextFieldHelper;
@@ -26,11 +27,13 @@ import java.util.Set;
  * the same in every module, in every theme.
  *
  * <h2>The rows</h2>
- * Label and description on the left, the control in one right-hand column. Rows share a
- * hairline between them rather than each being a box, so a long page reads as one list;
- * the row under the cursor washes up. Sections fold, notes are callouts with an accent edge.
+ * Each setting is a small pane of its own: its name with a line of description under it on
+ * the left, and the control in one right-hand column. Rows are grouped under headings that
+ * fold, and an Advanced group starts folded. Notes are callouts with an accent edge.
  */
 public class SettingsScreen extends Screen {
+    /** In place of the one every Screen is given. */
+    private final net.minecraft.client.gui.Font font = com.clover.ui.CloverFont.get();
 
     private final Screen parent;
     private final String brand;
@@ -61,29 +64,35 @@ public class SettingsScreen extends Screen {
     private final ColorPicker picker = new ColorPicker();
     /** The option list; open when a Choice row's field was clicked. */
     private final ChoicePopup choices = new ChoicePopup();
-    private final KeybindsView keys = new KeybindsView();
+    private final KeybindEditor keys = new KeybindEditor();
     private final Chrome.Transition transition;
     private final Chrome.Tip tip = new Chrome.Tip();
     private boolean closeScheduled;
+    private int themesAt = ThemeProfiles.version();
 
     private final Map<String, Anim> anims = new HashMap<>();
     private final List<Row> rows = new ArrayList<>();
     private List<SettingsOutline.Entry> outline;
     private List<Setting> outlineSettings;
     private int outlineSize;
+    /** A list rebuilt at the same length, as after a rename, ends in another row. */
+    private Setting outlineLast;
     private Set<Integer> outlineCollapsed = Set.of();
     private String outlineQuery = "";
     private long outlineAt;
     private Setting.Command outlineFocus;
 
+    /** {@code shown} is 0..1 while the row's section folds or unfolds, 1 at rest. */
     private record Row(Setting setting, int index, boolean expanded, boolean matching, int children,
-                       int x, int y, int w, int h) {
+                       int x, int y, int w, int h, float shown) {
     }
     private record WrappedNote(Font font, String text, int width, List<String> lines, long at) { }
     private final Map<Setting.Note, WrappedNote> wrappedNotes = new IdentityHashMap<>();
 
-    private static final int ROW_H = 40;
-    private static final int SECTION_ROW_H = 22;
+    private static final int ROW_H = 36, ROW_GAP = 4;
+    /** How far a row's pane reaches past its text on either side. */
+    private static final int EDGE = 10;
+    private static final int SECTION_ROW_H = 24, ADVANCED_ROW_H = 32;
     /** Room above a grouped page's next feature, with a rule in it. */
     private static final int HEAD_GAP = 10;
     /** A note wraps to this many lines at most; a tier with forty items is still a glance. */
@@ -111,23 +120,18 @@ public class SettingsScreen extends Screen {
         }
         return cached.lines();
     }
-    private static final int TRACK_H = 4;
-    private static final int KNOB = 9;
+    private static final int TRACK_H = 6;
+    private static final int KNOB = 13;
     /** A slider sits in the right-hand column with every other control once a row has the width. */
-    private static final int INLINE_SLIDER_ROW = 320, INLINE_TRACK = 120, INLINE_VALUE = 44;
+    private static final int INLINE_SLIDER_ROW = 330, INLINE_TRACK = 168, INLINE_VALUE = 44;
 
     private static boolean inline(int rowWidth) {
         return rowWidth >= INLINE_SLIDER_ROW;
     }
 
-    /**
-     * Where each module's page was scrolled to, and which page was open when the GUI
-     * was closed - so opening it again lands where you left it, not on a fresh browser.
-     * Cleared by Back and Escape, which are you leaving the page on purpose.
-     */
+    /** Where each module's page was scrolled to, so opening it again lands where you left it. */
     private static final Map<String, Integer> scrolls = new HashMap<>();
     private static final Map<String, Set<Integer>> sectionViews = new HashMap<>();
-    private static String openModule;
 
     public SettingsScreen(Screen parent, String brand, Module module) {
         this(parent, brand, module, false);
@@ -143,11 +147,10 @@ public class SettingsScreen extends Screen {
         this.transition = new Chrome.Transition(!embedded && !(parent instanceof CloverScreen || parent instanceof DropdownScreen));
         Set<Integer> previousSections = sectionViews.get(module.id());
         if (previousSections != null) collapsed.addAll(previousSections);
-        else if (embedded) collapsed.addAll(SettingsOutline.initiallyCollapsed(module.settings()));
+        else collapsed.addAll(SettingsOutline.initiallyCollapsed(module.settings()));
         if (!embedded) {
             this.scroll = scrolls.getOrDefault(module.id(), 0);
             this.shownScroll = scroll;
-            openModule = module.id();
         }
     }
 
@@ -165,6 +168,12 @@ public class SettingsScreen extends Screen {
     public void tick() {
         suppressCharacter = false;
         if (!embedded && transition.done()) finishClose();
+        // Appearance on its own page: a theme made, deleted or switched to changes which rows it has.
+        if (!embedded && themesAt != ThemeProfiles.version()) {
+            themesAt = ThemeProfiles.version();
+            if (module.id().startsWith("ui.appearance") && !transition.closing())
+                minecraft.gui.setScreen(new SettingsScreen(parent, brand, CloverScreen.appearance(false)));
+        }
     }
 
     int embeddedHeight(int width, String query) {
@@ -257,25 +266,19 @@ public class SettingsScreen extends Screen {
         return new int[]{r.x + r.w - w + 4, r.y + 2, w, 14};
     }
 
-    /** The id of the settings page that was open when the GUI last closed, or null. */
-    public static String openModule() {
-        return openModule;
-    }
-
     @Override
     public void removed() {
         if (!embedded) scrolls.put(module.id(), scroll);
         super.removed();
     }
 
-    /** Back to the browser, on purpose: the next open starts there. */
     private void back() {
-        openModule = null;
-        minecraft.setScreen(parent);
+        minecraft.gui.setScreen(parent);
     }
 
     @Override
     public void onClose() {
+        if (!embedded && !transition.closing()) UiSounds.close();
         if (!embedded && transition.close()) {
             cancelInteractions();
             return;
@@ -310,22 +313,43 @@ public class SettingsScreen extends Screen {
 
     private void layout() {
         rows.clear();
-        int x = contentX() + (embedded ? 12 : Theme.PAD + 4);
-        int w = Math.max(40, contentW() - (embedded ? 24 : (Theme.PAD + 4) * 2));
+        int side = embedded ? EDGE + 6 : Theme.PAD + 4;
+        int x = contentX() + side, w = Math.max(40, contentW() - side * 2);
         int start = embedded ? embeddedY + 2 : contentTop() + 10 - Math.round(shownScroll);
-        int y = start;
+        float y = start, shown = 1;
 
         for (SettingsOutline.Entry entry : outline()) {
             Setting s = entry.setting();
-            int h = s instanceof Setting.Section ? (embedded ? 20 : SECTION_ROW_H)
+            int h = s instanceof Setting.Section sec ? sec.advanced() ? ADVANCED_ROW_H : SECTION_ROW_H
                     : s instanceof Setting.Note n ? noteH(n, w)
-                    : s instanceof Setting.Binds b ? keys.height(b, w, settingsQuery)
-                    : !(s instanceof Setting.Slider) || inline(w) ? (embedded ? 34 : ROW_H) : 46;
-            if (FeatureCatalog.head(s) && y != start) y += HEAD_GAP;
-            rows.add(new Row(s, entry.index(), entry.expanded(), entry.matching(), entry.children(), x, y, w, h));
-            y += h + 3;
+                    : s instanceof Setting.Binds b ? keys.height(b, w + EDGE * 2, settingsQuery)
+                    : !(s instanceof Setting.Slider) || inline(w) ? ROW_H : 48;
+            if (s instanceof Setting.Section) {
+                // A heading brings its own air, and says how far its rows are folded.
+                if (Math.round(y) != start) y += 6;
+                shown = entry.expanded() ? fold(entry.index()).glide(collapsed.contains(entry.index()) ? 0 : 1, FOLD_MS) : 1;
+                if (!settingsQuery.isBlank()) shown = 1;
+            } else if (FeatureCatalog.head(s) && Math.round(y) != start) y += HEAD_GAP * shown;
+            rows.add(new Row(s, entry.index(), entry.expanded() && !collapsed.contains(entry.index()), entry.matching(), entry.children(),
+                    x, Math.round(y), w, h, s instanceof Setting.Section ? 1 : shown));
+            y += (h + ROW_GAP) * (s instanceof Setting.Section ? 1 : shown);
         }
-        contentHeight = y - start + (embedded ? 4 : Theme.PAD);
+        contentHeight = Math.round(y) - start + (embedded ? 4 : Theme.PAD);
+    }
+
+    private static final float FOLD_MS = 180;
+    /** How open each section is, by its heading's index: 1 open, 0 folded. */
+    private final Map<Integer, Anim> folds = new HashMap<>();
+
+    private Anim fold(int section) {
+        return folds.computeIfAbsent(section, k -> new Anim(collapsed.contains(k) ? 0 : 1));
+    }
+
+    /** The folded sections whose rows are gone: one still closing keeps its rows until it has. */
+    private Set<Integer> hidden() {
+        Set<Integer> out = new HashSet<>(collapsed);
+        out.removeIf(i -> fold(i).glide(0, FOLD_MS) > .01f);
+        return out;
     }
 
     /**
@@ -335,17 +359,20 @@ public class SettingsScreen extends Screen {
     private List<SettingsOutline.Entry> outline() {
         List<Setting> settings = module.settings();
         long now = System.currentTimeMillis();
+        Set<Integer> hidden = hidden();
         // The collapsed set is compared by value, not by hashCode: a Set<Integer>'s hash is
         // the sum of its members, so {1,4} and {2,3} collided.
         boolean stale = outline == null || settings != outlineSettings || settings.size() != outlineSize
-                || !collapsed.equals(outlineCollapsed) || editing != outlineFocus
+                || !settings.isEmpty() && settings.getLast() != outlineLast
+                || !hidden.equals(outlineCollapsed) || editing != outlineFocus
                 || !settingsQuery.equals(outlineQuery)
                 || (!settingsQuery.isEmpty() && now - outlineAt > 150);
         if (stale) {
-            outline = SettingsOutline.visible(settings, settingsQuery, collapsed, editing);
+            outline = SettingsOutline.visible(settings, settingsQuery, hidden, editing);
             outlineSettings = settings;
             outlineSize = settings.size();
-            outlineCollapsed = Set.copyOf(collapsed);
+            outlineLast = settings.isEmpty() ? null : settings.getLast();
+            outlineCollapsed = hidden;
             outlineFocus = editing;
             outlineQuery = settingsQuery;
             outlineAt = now;
@@ -541,36 +568,25 @@ public class SettingsScreen extends Screen {
                 Row r = rows.get(i);
                 if (r.y + r.h <= top || r.y >= bottom) continue;
                 if (g != null) g.nextStratum();
-                Row next = i + 1 < rows.size() ? rows.get(i + 1) : null;
-                drawRow(g, font, r, next, mouseX, mouseY);
+                float old = Draw.opacity(Draw.opacity() * r.shown);
+                boolean still = r.shown > .95f;
+                drawRow(g, font, r, still ? mouseX : -10_000, still ? mouseY : -10_000);
+                Draw.opacity(old);
             }
         } finally {
             g.disableScissor();
         }
     }
 
-    private void drawRow(GuiGraphicsExtractor g, Font font, Row r, Row next, int mouseX, int mouseY) {
+    private void drawRow(GuiGraphicsExtractor g, Font font, Row r, int mouseX, int mouseY) {
         if (r.setting instanceof Setting.Section sec) {
-            int ty = r.y + (r.h - 8) / 2;
-            boolean hot = contains(r.x - 6, r.y, r.w + 12, r.h, mouseX, mouseY);
-            float hv = anim(sec, 0).to(hot ? 1f : 0f, Theme.EASE_FAST);
-            int color = r.matching ? Theme.accent() : Draw.lerp(Theme.label(), Theme.text(), hv);
-            float open = anim(sec, 1).to(r.expanded ? 1f : 0f, Theme.EASE_FAST);
-            MenuIcons.arrow(g, r.x - 2, ty - 2, MenuIcons.Arrow.RIGHT, color, 1 - open);
-            MenuIcons.arrow(g, r.x - 2, ty - 2, MenuIcons.Arrow.DOWN, color, open);
-            String label = Draw.fitBold(font, sec.label(), r.w - 40);
-            Draw.textBold(g, font, label, r.x + 14, ty, color);
-            int after = r.x + 14 + Draw.boldWidth(font, label) + 6;
-            if (!r.expanded && r.children > 0) {
-                after += Chrome.pill(g, font, Integer.toString(r.children), after, ty - 2, Theme.muted(), Draw.alpha(Theme.hover(), .7f)) + 6;
-            }
-            if (after < r.x + r.w) Draw.gradient(g, after, ty + 4, r.x + r.w - after, 1, 0, Theme.line(), Draw.alpha(Theme.line(), 0f), false);
+            drawSection(g, font, r, sec, mouseX, mouseY);
             return;
         }
         if (r.setting instanceof Setting.Note n) {
             // A callout: a heading and its paragraph on a breath of accent, with an edge.
-            Draw.roundedRect(g, r.x - 4, r.y + 2, r.w + 8, r.h - 4, Theme.RADIUS_SM, Draw.alpha(Theme.accent(), .06f));
-            Draw.gradient(g, r.x - 4, r.y + 4, 2, r.h - 8, 1, Theme.accent(), Theme.accent2(), true);
+            Draw.roundedRect(g, r.x - EDGE, r.y, r.w + EDGE * 2, r.h - 2, Theme.RADIUS, Draw.alpha(Theme.accent(), .08f));
+            Draw.gradient(g, r.x - EDGE + 4, r.y + 6, 2, r.h - 14, 1, Theme.accent(), Theme.accent2(), true);
             Draw.textBold(g, font, Draw.fitBold(font, n.label(), r.w - 8), r.x + 4, r.y + 8, Theme.text());
             int ly = r.y + 20;
             for (String line : noteLines(n, r.w)) {
@@ -581,19 +597,15 @@ public class SettingsScreen extends Screen {
         }
 
         if (r.setting instanceof Setting.Binds b) {
-            keys.draw(g, font, b, r.x, r.y, r.w, binding, settingsQuery, contentTop(), contentBottom(), mouseX, mouseY);
+            keys.draw(g, font, b, r.x - EDGE, r.y, r.w + EDGE * 2, binding, settingsQuery, contentTop(), contentBottom(), mouseX, mouseY);
             return;
         }
 
         if (FeatureCatalog.head(r.setting) && r != rows.getFirst())
-            Draw.rect(g, r.x - 6, r.y - HEAD_GAP / 2 - 3, r.w + 12, 1, Theme.line());
-        boolean hovered = contains(r.x - 6, r.y, r.w + 12, r.h, mouseX, mouseY);
+            Draw.rect(g, r.x - EDGE, r.y - HEAD_GAP / 2 - 3, r.w + EDGE * 2, 1, Theme.line());
+        boolean hovered = contains(r.x - EDGE, r.y, r.w + EDGE * 2, r.h, mouseX, mouseY);
         float h = anim(r.setting, 0).to(hovered ? 1f : 0f, Theme.EASE_FAST);
-        if (h > .01f) Draw.roundedRect(g, r.x - 6, r.y, r.w + 12, r.h, Theme.RADIUS_SM, Draw.alpha(Theme.hover(), .42f * h));
-        // A hairline to the next control; none above a heading, which brings its own.
-        if (next != null && !(next.setting instanceof Setting.Section) && !(next.setting instanceof Setting.Note)
-                && !FeatureCatalog.head(next.setting) && h < .5f)
-            Draw.rect(g, r.x, r.y + r.h + 1, r.w, 1, Draw.alpha(Theme.hair(), .9f));
+        Chrome.card(g, r.x - EDGE, r.y, r.w + EDGE * 2, r.h, h * .8f);
 
         if (r.setting instanceof Setting.Command c) {
             drawCommand(g, font, r, c, mouseX, mouseY);
@@ -603,7 +615,7 @@ public class SettingsScreen extends Screen {
         int textWidth = Math.max(20, r.w - controlWidth(r) - 12);
         boolean twoLines = !r.setting.description().isBlank();
         int labelY = twoLines ? r.y + r.h / 2 - 10 : r.y + r.h / 2 - 4;
-        if (r.setting instanceof Setting.Slider && !inline(r.w)) labelY = r.y + 6;
+        if (r.setting instanceof Setting.Slider && !inline(r.w)) labelY = r.y + 8;
         Draw.text(g, font, Draw.fit(font, r.setting.label(), textWidth), r.x, labelY,
                 r.matching ? Theme.accent() : Theme.text());
         if (twoLines && !(r.setting instanceof Setting.Slider && !inline(r.w))) {
@@ -639,6 +651,38 @@ public class SettingsScreen extends Screen {
             case Setting.KeyAction act -> drawKeyAction(g, font, r, act, mouseX, mouseY);
             default -> { }
         }
+    }
+
+    /** A group's heading: its name, what it is for, and an arrow that turns as it folds. Advanced is a pane of its own. */
+    private void drawSection(GuiGraphicsExtractor g, Font font, Row r, Setting.Section sec, int mouseX, int mouseY) {
+        boolean hot = contains(r.x - EDGE, r.y, r.w + EDGE * 2, r.h, mouseX, mouseY);
+        float hv = anim(sec, 0).to(hot ? 1f : 0f, Theme.EASE_FAST);
+        float open = anim(sec, 1).to(r.expanded ? 1f : 0f, Theme.EASE_FAST);
+        int color = r.matching ? Theme.accent() : Draw.lerp(sec.advanced() ? Theme.muted() : Theme.text(), Theme.text(), hv);
+        if (sec.advanced()) {
+            Chrome.card(g, r.x - EDGE, r.y, r.w + EDGE * 2, r.h, Math.max(hv * .8f, open * .5f));
+            MenuIcons.icon(g, MenuIcons.TUNE, r.x, r.y + r.h / 2 - 6, Draw.lerp(Theme.muted(), Theme.accent(), Math.max(hv, open)));
+            Draw.textBold(g, font, sec.label(), r.x + 20, r.y + 7, color);
+            String about = r.expanded ? sec.description() : sec.description() + " " + r.children + (r.children == 1 ? " setting." : " settings.");
+            Draw.text(g, font, Draw.fit(font, about.trim(), r.w - 40), r.x + 20, r.y + 18, Theme.muted());
+        } else {
+            Draw.leaf(g, r.x - EDGE + 6, r.y + 12, 9, Theme.accent());
+            int x = r.x - EDGE + 16, ty = r.y + 9;
+            String label = Draw.fitBold(font, sec.label(), r.w - 40);
+            Draw.textBold(g, font, label, x, ty, color);
+            x += Draw.boldWidth(font, label) + 7;
+            int room = r.x + r.w - 20 - x;
+            if (!sec.description().isBlank() && room > 40) {
+                String about = Draw.fit(font, sec.description(), room);
+                Draw.text(g, font, about, x, ty, Theme.dim());
+                x += font.width(about) + 7;
+            }
+            if (x < r.x + r.w - 8) Draw.gradient(g, x, ty + 4, r.x + r.w - 8 - x, 1, 0, Theme.line(), Draw.alpha(Theme.line(), 0f), false);
+        }
+        int ax = r.x + r.w - (sec.advanced() ? 12 : 4), ay = r.y + r.h / 2 - (sec.advanced() ? 6 : 5);
+        int arrow = Draw.lerp(Theme.dim(), Theme.text(), hv);
+        MenuIcons.arrow(g, ax, ay, MenuIcons.Arrow.RIGHT, arrow, 1 - open);
+        MenuIcons.arrow(g, ax, ay, MenuIcons.Arrow.DOWN, arrow, open);
     }
 
     /** A recessed field: the base of every dropdown, text value and colour. */
@@ -727,17 +771,28 @@ public class SettingsScreen extends Screen {
         boolean over = contains(tx - 4, ty - 8, tw + 8, 16, mouseX, mouseY);
         float a = anim(s, 1).to(over || held ? 1f : 0f, Theme.EASE_FAST);
 
+        // A groove cut in the glass, its lower lip catching the light.
+        Draw.roundedRect(g, tx, ty + 1, tw, TRACK_H, TRACK_H / 2, Draw.alpha(Theme.text(), .07f));
         Draw.roundedRect(g, tx, ty, tw, TRACK_H, TRACK_H / 2, Theme.input());
-        Draw.roundedRing(g, tx, ty, tw, TRACK_H, TRACK_H / 2, Draw.alpha(Theme.line(), .8f));
-        if (fill > 0) Draw.gradient(g, tx, ty, Math.max(TRACK_H, fill), TRACK_H, TRACK_H / 2, Theme.accent(), Theme.accent2(), false);
+        // A dot at each stop, when there are few enough to aim for one.
+        int stops = (int) Math.round((s.max() - s.min()) / s.step());
+        if (stops > 1 && stops <= 20 && tw / stops >= 6) for (int i = 1; i < stops; i++)
+            Draw.rect(g, tx + Math.round((float) tw * i / stops), ty + TRACK_H / 2 - 1, 1, 2, Draw.alpha(Theme.muted(), .45f));
+        if (fill > 0) {
+            int fw = Math.max(TRACK_H, fill);
+            Draw.roundedRect(g, tx - 1, ty - 1, fw + 2, TRACK_H + 2, TRACK_H / 2 + 1, Draw.alpha(Theme.accent(), .10f + .12f * a));
+            Draw.gradient(g, tx, ty, fw, TRACK_H, TRACK_H / 2, Theme.accent2(), Theme.accent(), false);
+            if (fw > TRACK_H) Draw.rect(g, tx + TRACK_H / 2, ty + 1, fw - TRACK_H, 1, Draw.alpha(0xFFFFFFFF, .28f));
+        }
 
-        int size = KNOB + Math.round(2 * a);
+        // The knob: a bead of light with a clover in it, which grows a little as it is reached for.
+        int size = KNOB + 2 * Math.round(a);
         int kx = tx + fill - size / 2;
         int ky = ty + TRACK_H / 2 - size / 2;
-        if (a > .01f) Draw.roundedRect(g, kx - 3, ky - 3, size + 6, size + 6, (size + 6) / 2, Draw.alpha(Theme.accent(), .16f * a));
+        if (a > .01f) Draw.roundedRect(g, kx - 3, ky - 3, size + 6, size + 6, (size + 6) / 2, Draw.alpha(Theme.accent(), .22f * a));
         Draw.roundedRect(g, kx, ky + 1, size, size, size / 2, Draw.alpha(Theme.shadow(), .5f));
-        Draw.roundedRect(g, kx, ky, size, size, size / 2, Theme.text());
-        Draw.roundedRect(g, kx + 2, ky + 2, size - 4, size - 4, (size - 4) / 2, Draw.lerp(Theme.accent(), Theme.accent2(), f));
+        Draw.gradient(g, kx, ky, size, size, size / 2, 0xFFFFFFFF, Draw.lerp(0xFFFFFFFF, Theme.accent(), .22f), true);
+        Draw.leaf(g, kx + size / 2, ky + size / 2, size - 4, Theme.accent2());
 
         String value = s.display();
         int[] vb = valueBox(r, s, font);
@@ -848,7 +903,7 @@ public class SettingsScreen extends Screen {
         if (!embedded && transition.closing()) return true;
         // A chip waiting for a key takes a mouse button too - anything but left and
         // right, which are clicking and clearing. Side buttons are the usual ask.
-        if (binding != null && event.button() >= 2) {
+        if (binding != null && event.button() != InputConstants.MOUSE_BUTTON_LEFT && event.button() != InputConstants.MOUSE_BUTTON_RIGHT) {
             Keybinds.set(binding, Keybinds.mouse(event.button()));
             binding = null;
             return true;
@@ -867,7 +922,7 @@ public class SettingsScreen extends Screen {
             if (!embedded || inPopupViewport(mx, my)) return true;
         }
 
-        if (!embedded && event.button() == 0
+        if (!embedded && event.button() == InputConstants.MOUSE_BUTTON_LEFT
                 && frame.press(mx, my, doubleClick, width, height, MenuFrame.HEADER_GRAB)) {
             editing = null;
             picker.close();
@@ -908,11 +963,24 @@ public class SettingsScreen extends Screen {
             return embedded ? false : super.mouseClicked(event, doubleClick);
         }
         for (Row r : rows) {
-            if (r.y + r.h <= contentTop() || r.y >= contentBottom()) continue;
-            if (!contains(r.x - 6, r.y, r.w + 12, r.h, mx, my)) continue;
+            if (r.shown < .95f || r.y + r.h <= contentTop() || r.y >= contentBottom()) continue;
+            if (!contains(r.x - EDGE, r.y, r.w + EDGE * 2, r.h, mx, my)) continue;
             if (r.setting instanceof Setting.Note) return true;
             if (r.setting instanceof Setting.Binds b) {
-                String key = keys.click(b, r.x, r.y, r.w, settingsQuery, mx, my);
+                int x = r.x - EDGE, w = r.w + EDGE * 2, cap = keys.keyAt(x, r.y, w, mx, my);
+                if (cap != Keybinds.NONE) {
+                    String has = keys.actionOn(cap);
+                    if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+                        if (has != null) Keybinds.clear(has);
+                        binding = null;
+                    } else if (binding != null) {
+                        Keybinds.set(binding, cap);
+                        UiSounds.toggled(true);
+                        binding = null;
+                    } else binding = has;
+                    return true;
+                }
+                String key = keys.click(b, x, r.y, w, settingsQuery, mx, my);
                 return key == null || listen(key, event);
             }
             if (r.setting instanceof Setting.Section) {
@@ -960,12 +1028,12 @@ public class SettingsScreen extends Screen {
             }
             if (r.setting instanceof Setting.Choice c) {
                 // Right-click still steps back through the options, for anyone who cycled.
-                if (event.button() == 1) c.next(-1);
+                if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) c.next(-1);
                 else if (wasChoosing != c) choices.open(c);
                 return true;
             }
             if (r.setting instanceof Setting.Text t) {
-                minecraft.setScreen(new TextSettingScreen(minecraft.screen, t));
+                minecraft.gui.setScreen(new TextSettingScreen(minecraft.gui.screen(), t));
                 return true;
             }
             if (r.setting instanceof Setting.Color c) {
@@ -1010,7 +1078,11 @@ public class SettingsScreen extends Screen {
     }
 
     @Override
-    public void onFilesDrop(java.util.List<java.nio.file.Path> files) { com.clover.hud.Gifs.add(files, null); }
+    public void onFilesDrop(java.util.List<java.nio.file.Path> files) {
+        if (com.clover.visual.InventoryStyle.ID.equals(module.id())) com.clover.visual.InventoryStyle.dropped(files);
+        else if (com.clover.hud.Sidebar.ID.equals(module.id())) com.clover.hud.Sidebar.dropped(files);
+        else com.clover.hud.Gifs.add(files, null);
+    }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
@@ -1041,7 +1113,7 @@ public class SettingsScreen extends Screen {
      * on the right button because every launcher already puts it there.
      */
     private boolean listen(String id, MouseButtonEvent event) {
-        if (event.button() == 1) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
             Keybinds.clear(id);
             binding = null;
         } else {
@@ -1073,18 +1145,18 @@ public class SettingsScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (!embedded && transition.closing()) return true;
-        if (event.key() == 256 && choices.open()) { choices.close(); return true; }
+        if (event.key() == InputConstants.KEY_ESCAPE && choices.open()) { choices.close(); return true; }
         if (picker.keyPressed(event.key())) return true;
-        if (event.key() == 256 && picker.open()) { picker.close(); return true; }
+        if (event.key() == InputConstants.KEY_ESCAPE && picker.open()) { picker.close(); return true; }
         if (typing != null) {
             int k = event.key();
-            if (k == 257 || k == 335) commitTyping();                               // enter, numpad enter
-            else if (k == 256) typing = null;                                       // escape leaves the value alone
-            else if (k == 259 && !typed.isEmpty()) typed = typed.substring(0, typed.length() - 1);   // backspace
+            if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) commitTyping();                               // enter, numpad enter
+            else if (k == InputConstants.KEY_ESCAPE) typing = null;                                       // escape leaves the value alone
+            else if (k == InputConstants.KEY_BACKSPACE && !typed.isEmpty()) typed = typed.substring(0, typed.length() - 1);   // backspace
             return true;
         }
         if (editing != null) {
-            if (event.key() == 257 || event.key() == 256 || event.key() == 335) {   // enter, escape, numpad enter
+            if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_ESCAPE || event.key() == InputConstants.KEY_NUMPADENTER) {   // enter, escape, numpad enter
                 editing = null;
             } else commandInput.keyPressed(event);
             return true;
@@ -1092,14 +1164,14 @@ public class SettingsScreen extends Screen {
         if (binding != null) {
             // Escape clears the binding, so a chip armed by accident has a way out; anything
             // else, including a modifier on its own, binds.
-            if (event.key() == 256) Keybinds.clear(binding);
+            if (event.key() == InputConstants.KEY_ESCAPE) Keybinds.clear(binding);
             else Keybinds.set(binding, event.key());
             binding = null;
             suppressCharacter = true;
             return true;
         }
         if (embedded) return false;
-        if (event.key() == 256) {                 // escape goes back, not out
+        if (event.key() == InputConstants.KEY_ESCAPE) {                 // escape goes back, not out
             back();
             return true;
         }

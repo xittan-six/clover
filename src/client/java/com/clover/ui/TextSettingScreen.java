@@ -1,20 +1,25 @@
 package com.clover.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /** A small transactional editor: Escape leaves the saved value alone. */
-final class TextSettingScreen extends Screen {
+public final class TextSettingScreen extends Screen {
+    /** In place of the one every Screen is given. */
+    private final net.minecraft.client.gui.Font font = com.clover.ui.CloverFont.get();
     private final Screen parent;
     private final Setting.Text setting;
     private EditBox input;
-    private Button save;
+    private boolean valid;
+    private final Anim saveHover = new Anim(), cancelHover = new Anim();
+    private static final int BUTTON_W = 82, BUTTON_H = 20;
 
-    TextSettingScreen(Screen parent, Setting.Text setting) {
+    public TextSettingScreen(Screen parent, Setting.Text setting) {
         super(Component.literal(setting.label()));
         this.parent = parent;
         this.setting = setting;
@@ -22,19 +27,23 @@ final class TextSettingScreen extends Screen {
 
     @Override protected void init() {
         String draft = input == null ? setting.get().get() : input.getValue();
-        int w = Math.min(360, width - 32), x = (width - w) / 2, y = height / 2;
-        input = new EditBox(font, x, y, w, 22, title);
+        input = new EditBox(font, fieldX() + 8, fieldY() + 7, fieldW() - 16, 10, title);
+        input.setBordered(false);
+        input.setTextShadow(false);
+        input.setTextColor(Theme.text());
         input.setMaxLength(setting.maxLength());
         input.setValue(draft);
         addRenderableWidget(input);
-        save = addRenderableWidget(Button.builder(Component.literal("Save"), b -> commit())
-                .bounds(x + w - 82, y + 36, 82, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Cancel"), b -> onClose())
-                .bounds(x, y + 36, 82, 20).build());
-        input.setResponder(value -> save.active = setting.valid().test(value));
-        save.active = setting.valid().test(input.getValue());
+        input.setResponder(value -> valid = setting.valid().test(value));
+        valid = setting.valid().test(input.getValue());
         setInitialFocus(input);
     }
+
+    private int fieldW() { return Math.min(360, width - 32); }
+    private int fieldX() { return (width - fieldW()) / 2; }
+    private int fieldY() { return height / 2 - 12; }
+    private int buttonY() { return height / 2 + 36; }
+    private int saveX() { return fieldX() + fieldW() - BUTTON_W; }
 
     private void commit() {
         if (!setting.valid().test(input.getValue())) return;
@@ -48,21 +57,33 @@ final class TextSettingScreen extends Screen {
         Chrome.panel(g, x, y - 76, w, 150, Theme.RADIUS_LG, Draw.alpha(Theme.surface(), Math.max(.94f, Theme.panelOpacity())));
         Chrome.motif(g, x, y - 76, w, Theme.RADIUS_LG);
         Draw.textBold(g, font, setting.label(), width / 2 - Draw.boldWidth(font, setting.label()) / 2, y - 62, Theme.text());
-        // A rim around the vanilla field, so it sits in the panel's language.
-        Draw.roundedRing(g, input.getX() - 2, input.getY() - 2, input.getWidth() + 4, input.getHeight() + 4, Theme.RADIUS_SM,
-                input.isFocused() ? Draw.alpha(Theme.accent(), .8f) : Theme.border());
+        int fx = fieldX(), fy = fieldY(), fw = fieldW();
+        Draw.glow(g, fx, fy, fw, 23, Theme.RADIUS_SM, valid ? Theme.accent() : Theme.neg(), .5f);
+        Draw.box(g, fx, fy, fw, 23, Theme.RADIUS_SM, Theme.input(), Draw.alpha(valid ? Theme.accent() : Theme.neg(), .8f));
         var lines = Draw.wrap(font, setting.description(), w - 32, 3);
         for (int i = 0; i < lines.size(); i++)
-            Draw.text(g, font, lines.get(i), x + 16, y - 44 + i * 11, Theme.muted());
-        if (!save.active) Draw.text(g, font, "Enter a valid value, such as 500k, 2.5m or 1b.", x + 16, y + 25, Theme.neg());
+            Draw.text(g, font, lines.get(i), x + 16, y - 42 + i * 11, Theme.muted());
+        if (!valid) Draw.text(g, font, "That can't be used here. Try something else.", x + 16, y + 18, Theme.neg());
+        cancelHover.to(Chrome.contains(fx, buttonY(), BUTTON_W, BUTTON_H, mx, my) ? 1 : 0, Theme.EASE_FAST);
+        saveHover.to(valid && Chrome.contains(saveX(), buttonY(), BUTTON_W, BUTTON_H, mx, my) ? 1 : 0, Theme.EASE_FAST);
+        Chrome.button(g, font, cancelHover, fx, buttonY(), BUTTON_W, BUTTON_H, "Cancel", false);
+        Chrome.button(g, font, saveHover, saveX(), buttonY(), BUTTON_W, BUTTON_H, "Save", valid);
         super.extractRenderState(g, mx, my, delta);
     }
 
+    @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            if (Chrome.contains(saveX(), buttonY(), BUTTON_W, BUTTON_H, event.x(), event.y())) { commit(); return true; }
+            if (Chrome.contains(fieldX(), buttonY(), BUTTON_W, BUTTON_H, event.x(), event.y())) { onClose(); return true; }
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
     @Override public boolean keyPressed(KeyEvent event) {
-        if (event.key() == 257 || event.key() == 335) { commit(); return true; }
+        if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER) { commit(); return true; }
         return super.keyPressed(event);
     }
 
-    @Override public void onClose() { minecraft.setScreen(parent); }
+    @Override public void onClose() { minecraft.gui.setScreen(parent); }
     @Override public boolean isPauseScreen() { return false; }
 }

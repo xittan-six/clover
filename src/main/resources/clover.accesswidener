@@ -5,3 +5,30 @@ accessible	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScr
 accessible	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	topPos	I
 accessible	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	imageWidth	I
 accessible	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	imageHeight	I
+
+# CloverFont is a second Font over the same glyphs, which only the first one can hand over.
+accessible	field	net/minecraft/client/gui/Font	provider	Lnet/minecraft/client/gui/Font$Provider;
+
+# The slot under the mouse, for storage previews and terminal hints.
+accessible	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	hoveredSlot	Lnet/minecraft/world/inventory/Slot;
+
+# Copying a chat line, and folding repeated ones into a count.
+accessible	field	net/minecraft/client/gui/components/ChatComponent	allMessages	Ljava/util/List;
+accessible	field	net/minecraft/client/gui/components/ChatComponent	trimmedMessages	Ljava/util/List;
+accessible	field	net/minecraft/client/gui/components/ChatComponent	chatScrollbarPos	I
+accessible	method	net/minecraft/client/gui/components/ChatComponent	refreshTrimmedMessages	()V
+
+# Reading and shortening floating text.
+accessible	field	net/minecraft/world/entity/Display$TextDisplay	DATA_TEXT_ID	Lnet/minecraft/network/syncher/EntityDataAccessor;
+accessible	field	net/minecraft/world/entity/Display	DATA_VIEW_RANGE_ID	Lnet/minecraft/network/syncher/EntityDataAccessor;
+accessible	method	net/minecraft/world/entity/Display$TextDisplay	getText	()Lnet/minecraft/network/chat/Component;
+accessible	method	net/minecraft/world/entity/Display$ItemDisplay	getItemStack	()Lnet/minecraft/world/item/ItemStack;
+
+# The storage view stands in for the whole window: it moves the slots, and draws the tooltip itself.
+mutable	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	imageWidth	I
+mutable	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	imageHeight	I
+accessible	method	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	extractTooltip	(Lnet/minecraft/client/gui/GuiGraphicsExtractor;II)V
+accessible	field	net/minecraft/world/inventory/Slot	x	I
+mutable	field	net/minecraft/world/inventory/Slot	x	I
+accessible	field	net/minecraft/world/inventory/Slot	y	I
+mutable	field	net/minecraft/world/inventory/Slot	y	I

@@ -1,0 +1,302 @@
+{
+  "menu.clover.open": {
+    "sounds": [
+      "clover:menu/clover/open"
+    ]
+  },
+  "menu.clover.close": {
+    "sounds": [
+      "clover:menu/clover/close"
+    ]
+  },
+  "menu.clover.on": {
+    "sounds": [
+      "clover:menu/clover/on"
+    ]
+  },
+  "menu.clover.off": {
+    "sounds": [
+      "clover:menu/clover/off"
+    ]
+  },
+  "menu.clover.select": {
+    "sounds": [
+      "clover:menu/clover/select"
+    ]
+  },
+  "menu.rose.open": {
+    "sounds": [
+      "clover:menu/rose/open"
+    ]
+  },
+  "menu.rose.close": {
+    "sounds": [
+      "clover:menu/rose/close"
+    ]
+  },
+  "menu.rose.on": {
+    "sounds": [
+      "clover:menu/rose/on"
+    ]
+  },
+  "menu.rose.off": {
+    "sounds": [
+      "clover:menu/rose/off"
+    ]
+  },
+  "menu.rose.select": {
+    "sounds": [
+      "clover:menu/rose/select"
+    ]
+  },
+  "menu.gem.open": {
+    "sounds": [
+      "clover:menu/gem/open"
+    ]
+  },
+  "menu.gem.close": {
+    "sounds": [
+      "clover:menu/gem/close"
+    ]
+  },
+  "menu.gem.on": {
+    "sounds": [
+      "clover:menu/gem/on"
+    ]
+  },
+  "menu.gem.off": {
+    "sounds": [
+      "clover:menu/gem/off"
+    ]
+  },
+  "menu.gem.select": {
+    "sounds": [
+      "clover:menu/gem/select"
+    ]
+  },
+  "menu.flame.open": {
+    "sounds": [
+      "clover:menu/flame/open"
+    ]
+  },
+  "menu.flame.close": {
+    "sounds": [
+      "clover:menu/flame/close"
+    ]
+  },
+  "menu.flame.on": {
+    "sounds": [
+      "clover:menu/flame/on"
+    ]
+  },
+  "menu.flame.off": {
+    "sounds": [
+      "clover:menu/flame/off"
+    ]
+  },
+  "menu.flame.select": {
+    "sounds": [
+      "clover:menu/flame/select"
+    ]
+  },
+  "menu.moon.open": {
+    "sounds": [
+      "clover:menu/moon/open"
+    ]
+  },
+  "menu.moon.close": {
+    "sounds": [
+      "clover:menu/moon/close"
+    ]
+  },
+  "menu.moon.on": {
+    "sounds": [
+      "clover:menu/moon/on"
+    ]
+  },
+  "menu.moon.off": {
+    "sounds": [
+      "clover:menu/moon/off"
+    ]
+  },
+  "menu.moon.select": {
+    "sounds": [
+      "clover:menu/moon/select"
+    ]
+  },
+  "menu.crown.open": {
+    "sounds": [
+      "clover:menu/crown/open"
+    ]
+  },
+  "menu.crown.close": {
+    "sounds": [
+      "clover:menu/crown/close"
+    ]
+  },
+  "menu.crown.on": {
+    "sounds": [
+      "clover:menu/crown/on"
+    ]
+  },
+  "menu.crown.off": {
+    "sounds": [
+      "clover:menu/crown/off"
+    ]
+  },
+  "menu.crown.select": {
+    "sounds": [
+      "clover:menu/crown/select"
+    ]
+  },
+  "menu.shell.open": {
+    "sounds": [
+      "clover:menu/shell/open"
+    ]
+  },
+  "menu.shell.close": {
+    "sounds": [
+      "clover:menu/shell/close"
+    ]
+  },
+  "menu.shell.on": {
+    "sounds": [
+      "clover:menu/shell/on"
+    ]
+  },
+  "menu.shell.off": {
+    "sounds": [
+      "clover:menu/shell/off"
+    ]
+  },
+  "menu.shell.select": {
+    "sounds": [
+      "clover:menu/shell/select"
+    ]
+  },
+  "menu.laurel.open": {
+    "sounds": [
+      "clover:menu/laurel/open"
+    ]
+  },
+  "menu.laurel.close": {
+    "sounds": [
+      "clover:menu/laurel/close"
+    ]
+  },
+  "menu.laurel.on": {
+    "sounds": [
+      "clover:menu/laurel/on"
+    ]
+  },
+  "menu.laurel.off": {
+    "sounds": [
+      "clover:menu/laurel/off"
+    ]
+  },
+  "menu.laurel.select": {
+    "sounds": [
+      "clover:menu/laurel/select"
+    ]
+  },
+  "menu.snowflake.open": {
+    "sounds": [
+      "clover:menu/snowflake/open"
+    ]
+  },
+  "menu.snowflake.close": {
+    "sounds": [
+      "clover:menu/snowflake/close"
+    ]
+  },
+  "menu.snowflake.on": {
+    "sounds": [
+      "clover:menu/snowflake/on"
+    ]
+  },
+  "menu.snowflake.off": {
+    "sounds": [
+      "clover:menu/snowflake/off"
+    ]
+  },
+  "menu.snowflake.select": {
+    "sounds": [
+      "clover:menu/snowflake/select"
+    ]
+  },
+  "menu.sun.open": {
+    "sounds": [
+      "clover:menu/sun/open"
+    ]
+  },
+  "menu.sun.close": {
+    "sounds": [
+      "clover:menu/sun/close"
+    ]
+  },
+  "menu.sun.on": {
+    "sounds": [
+      "clover:menu/sun/on"
+    ]
+  },
+  "menu.sun.off": {
+    "sounds": [
+      "clover:menu/sun/off"
+    ]
+  },
+  "menu.sun.select": {
+    "sounds": [
+      "clover:menu/sun/select"
+    ]
+  },
+  "menu.sakura.open": {
+    "sounds": [
+      "clover:menu/sakura/open"
+    ]
+  },
+  "menu.sakura.close": {
+    "sounds": [
+      "clover:menu/sakura/close"
+    ]
+  },
+  "menu.sakura.on": {
+    "sounds": [
+      "clover:menu/sakura/on"
+    ]
+  },
+  "menu.sakura.off": {
+    "sounds": [
+      "clover:menu/sakura/off"
+    ]
+  },
+  "menu.sakura.select": {
+    "sounds": [
+      "clover:menu/sakura/select"
+    ]
+  },
+  "menu.opal.open": {
+    "sounds": [
+      "clover:menu/opal/open"
+    ]
+  },
+  "menu.opal.close": {
+    "sounds": [
+      "clover:menu/opal/close"
+    ]
+  },
+  "menu.opal.on": {
+    "sounds": [
+      "clover:menu/opal/on"
+    ]
+  },
+  "menu.opal.off": {
+    "sounds": [
+      "clover:menu/opal/off"
+    ]
+  },
+  "menu.opal.select": {
+    "sounds": [
+      "clover:menu/opal/select"
+    ]
+  }
+}

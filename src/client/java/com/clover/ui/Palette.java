@@ -1,6 +1,7 @@
 package com.clover.ui;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * A named colour scheme, and the maths that turns seven colours into a full UI.
@@ -22,143 +23,132 @@ public record Palette(String name,
                       int pos, int neg, int obs, boolean light,
                       int accent2, int crown, Motif motif, String tagline) {
 
-    /**
-     * How a palette decorates the edges of things. Colour alone made the two themes read
-     * as one menu with a different tint; a motif gives each its own texture, drawn by
-     * {@link Chrome} wherever a panel has a top edge, so every screen picks it up.
-     */
+    /** The emblem a palette wears: set on the top edge of its panels and in their glass, drawn by {@link Crest}. */
     public enum Motif {
-        /** Goo hanging off top edges in short, uneven drips. */
-        DRIP,
-        /** Small rising bubbles along top edges. */
-        BUBBLE,
-        /** Faceted crystal shards hanging from top edges, with a glint that travels along them. */
-        CRYSTAL,
-        /** A molten seam along top edges: glowing drops of lava and embers rising off it. */
-        LAVA,
-        /** A dark rift along top edges, with specks of starlight sinking into it and slow ripples. */
-        VOID,
-        /** Gilded trim along top edges: a double gold rule set with jewels, and a sheen that sweeps across. */
-        ROYAL,
-        /** A rolling wave along top edges, foam on its crests and spray thrown off them. */
-        WAVE,
-        /** Leaves along top edges: small hanging vines, and now and then a leaf drifting down. */
-        LEAF,
-        /** Snow piled along top edges in soft drifts, small icicles under it, flakes drifting down. */
-        SNOW,
-        /** A horizon along top edges: a sun half-set on the rim, bands of afterglow, birds crossing. */
-        SUNSET,
-        /** A flowering branch along top edges, petals drifting off it on the wind. */
-        BLOSSOM,
-        /** A candy-cane striped rim, lollipops hanging from it, and sprinkles scattered below. */
-        CANDY
+        CLOVER("Clover"), ROSE("Rose"), GEM("Gem"), FLAME("Flame"), MOON("Moon"), CROWN("Crown"),
+        SHELL("Shell"), LAUREL("Laurel"), SNOWFLAKE("Snowflake"), SUN("Sun"), SAKURA("Sakura"), OPAL("Opal");
+
+        private final String label;
+        Motif(String label) { this.label = label; }
+        public String label() { return label; }
+
+        public static Motif named(String label) {
+            for (Motif m : values()) if (m.label.equals(label)) return m;
+            return null;
+        }
     }
 
     // ── the palettes ──────────────────────────────────────────────────────────
+    // Jewel tones on a deep ground, each with a metal for its trim. Saturation is held back
+    // everywhere but the accent, so the accent and the metal are what the eye goes to.
 
-    public static final Palette SLIME = new Palette("Slime",
-            0x152A15, 0x7BD35A, 0xE8FFD0, 0xA6D58A, 0x6C8B60,
-            0x5FD04A, 0xE07058, 0x75C9B3, false,
-            0x3FC7A0, 0xE8B84A, Motif.DRIP, "Swamp green, dripping");
+    /** Deep green ground, a bright leaf accent, and pale gold trim. */
+    public static final Palette CLOVER = new Palette("Clover",
+            0x1D4A30, 0x74CE62, 0xEDF7EF, 0xA9C4B2, 0x6F8C7A,
+            0x7BD35A, 0xE07058, 0x75C9B3, false,
+            0x3F9A45, 0xE0D79C, Motif.CLOVER, "Leaf green, pale gold");
 
-    public static final Palette BUBBLEGUM = new Palette("Bubblegum",
-            0x3A1A2C, 0xFF77C8, 0xFFEAF6, 0xE3A3C8, 0x9C6885,
-            0x6EE7A8, 0xFF6B6B, 0x8FD8FF, false,
-            0xB98CFF, 0xFFD27A, Motif.BUBBLE, "Bubblegum, fizzing");
+    /** Mulberry ground, an orchid rose accent and rose-gold trim. */
+    public static final Palette ROSE_QUARTZ = new Palette("Rose Quartz",
+            0x331D35, 0xE293C4, 0xFBF0F7, 0xCDAFC6, 0x87697F,
+            0x86D6A4, 0xF2706E, 0x9CC4F0, false,
+            0x9A5CB0, 0xF0C4AE, Motif.ROSE, "Orchid, rose gold");
 
-    /** Deep navy ground, ice-blue accent running into sapphire, a frosted-silver crown. */
-    public static final Palette BLUE_CRYSTAL = new Palette("Blue Crystal",
-            0x0D1A33, 0x5CC8FF, 0xE6F6FF, 0x9FC4E4, 0x5E7FA2,
-            0x5FE0B8, 0xFF7A8C, 0xB8A6FF, false,
-            0x7A86FF, 0xDDF2FF, Motif.CRYSTAL, "Glacier blue, glinting");
+    /** Midnight blue ground, a cut-sapphire accent and silver trim. */
+    public static final Palette SAPPHIRE = new Palette("Sapphire",
+            0x0F2047, 0x6FA9F5, 0xEBF2FF, 0xA3B8DC, 0x60759B,
+            0x74D6B0, 0xF0788A, 0xB9A8F5, false,
+            0x3A5FCB, 0xDCE6F5, Motif.GEM, "Midnight blue, silver");
 
-    /** Scorched basalt ground, a molten red accent running into orange, an ember-gold crown. */
-    public static final Palette RED_LAVA = new Palette("Red Lava",
-            0x2A0E0A, 0xFF4A2E, 0xFFEDE4, 0xE0A08E, 0x9A6458,
-            0x7FD66A, 0xFF5C7A, 0xFFC36B, false,
-            0xFF9A1F, 0xFFD34D, Motif.LAVA, "Molten red, smouldering");
+    /** Dark garnet ground, an ember red accent and antique gold trim. */
+    public static final Palette EMBER = new Palette("Ember",
+            0x381114, 0xE0604A, 0xFCEEE8, 0xD2A69B, 0x8D645C,
+            0x8FCB7A, 0xFF8098, 0xF0B878, false,
+            0xA3263A, 0xE9BC70, Motif.FLAME, "Garnet, antique gold");
 
-    /** Near-black violet ground, an electric purple accent running into magenta, a pale starlight crown. */
-    public static final Palette PURPLE_VOID = new Palette("Purple Void",
-            0x150B26, 0xA66BFF, 0xF1E8FF, 0xB9A3DD, 0x76659A,
-            0x6EE0B0, 0xFF6B8A, 0x7FC8FF, false,
-            0xE45BFF, 0xE9DEFF, Motif.VOID, "Deep purple, swallowing light");
+    /** Indigo ground, an amethyst accent and moonlit lilac trim. */
+    public static final Palette AMETHYST = new Palette("Amethyst",
+            0x20123F, 0xAE8DF0, 0xF3EEFD, 0xB9ABDA, 0x75689B,
+            0x7FD6B4, 0xF2738F, 0x8FC2F5, false,
+            0x6B48C4, 0xE6DCF8, Motif.MOON, "Indigo night, moonlight");
 
-    /** Dark bronze ground, a burnished gold accent running into amber, a champagne crown. */
-    public static final Palette GOLD_ROYAL = new Palette("Gold Royal",
-            0x1E160A, 0xF5C542, 0xFFF6E0, 0xD9C08C, 0x8F7A55,
-            0x7FD67A, 0xFF6B5E, 0x8FC8FF, false,
-            0xE89A2E, 0xFFF1CC, Motif.ROYAL, "Burnished gold, gilded");
+    /** Onyx ground, a brushed gold accent and champagne trim. */
+    public static final Palette ROYAL_GOLD = new Palette("Royal Gold",
+            0x1D1B24, 0xDDB65A, 0xFBF5E7, 0xC7BB9F, 0x827962,
+            0x8FCF86, 0xEE7466, 0x96BEEB, false,
+            0xA0752A, 0xF6E7BD, Motif.CROWN, "Onyx, brushed gold");
 
-    /** Deep-sea teal ground, a turquoise accent running into ocean blue, a pearl crown. */
-    public static final Palette OCEAN = new Palette("Ocean",
-            0x08222B, 0x2ED3C6, 0xE4FBF8, 0x94C9C4, 0x5A8A88,
-            0x7FE08A, 0xFF7468, 0xFFC97A, false,
-            0x2F8BFF, 0xF4E7C8, Motif.WAVE, "Deep sea, rolling");
+    /** Deep teal ground, a sea-glass accent and pearl trim. */
+    public static final Palette PEARL_TIDE = new Palette("Pearl Tide",
+            0x0A2F36, 0x5FCBC3, 0xEBF9F6, 0x9DC4C2, 0x5D8686,
+            0x8BD894, 0xF27C70, 0xF0C88C, false,
+            0x2A7FA6, 0xF3E9D6, Motif.SHELL, "Deep teal, pearl");
 
-    /**
-     * Dark pine ground, a fern-green accent running into moss gold, and a berry-red crown so
-     * the slime stands out against its own leaves. Kept deeper and bluer than
-     * Slime's swamp lime, so the two greens are told apart at a glance.
-     */
-    public static final Palette FOREST = new Palette("Forest",
-            0x0F1F17, 0x4FB477, 0xEAF5E6, 0xA9C9A4, 0x66846A,
-            0x8BD86B, 0xE8705A, 0x8EC3E8, false,
-            0xB7C95A, 0xD8504A, Motif.LEAF, "Pine and fern, rustling");
+    /** Dark olive ground, a sage accent and bronze trim: drier and warmer than Clover's green. */
+    public static final Palette EVERGREEN = new Palette("Evergreen",
+            0x20291A, 0xA6BF72, 0xF3F6E8, 0xB6BFA0, 0x767F63,
+            0x93CF78, 0xE5785E, 0x92C0DC, false,
+            0x5F8244, 0xD0A266, Motif.LAUREL, "Olive and sage, bronze");
 
-    /**
-     * A winter night: grey slate ground (greyer than Blue Crystal's navy), a pale frost accent
-     * running into silver-lilac, and a snow-white crown. Dark rather than a white page, so
-     * every screen keeps the same depth and contrast as the other themes.
-     */
-    public static final Palette SNOW = new Palette("Snow",
-            0x1A1F27, 0xBFD9F2, 0xF5F8FC, 0xB3BDCB, 0x6F7A8A,
-            0x7FD8A0, 0xFF7A7A, 0xFFC97A, false,
-            0xC9B8F0, 0xFFFFFF, Motif.SNOW, "Fresh powder, falling");
+    /** Slate ground, a frost accent and white-gold trim. */
+    public static final Palette WINTER_SILVER = new Palette("Winter Silver",
+            0x1F2530, 0xC2D5EC, 0xF6F9FD, 0xB2BDCC, 0x707B8C,
+            0x8AD4A8, 0xF28080, 0xF0CC90, false,
+            0x8299BD, 0xFFFFFF, Motif.SNOWFLAKE, "Slate and frost, silver");
 
-    /**
-     * Dusk: a plum-indigo ground, a golden-orange accent running into rose, a sun-yellow
-     * crown. The accent is warmer and more golden than Red Lava's, and the ground is violet
-     * rather than scorched, so the two warm themes stay apart.
-     */
-    public static final Palette SUNSET = new Palette("Sunset",
-            0x231431, 0xFFA24D, 0xFFF1E8, 0xE3B3B8, 0x9A7488,
-            0x8BD88A, 0xFF6470, 0x9FC2FF, false,
-            0xF2558A, 0xFFD66B, Motif.SUNSET, "Golden hour, fading");
+    /** Plum ground, an apricot accent running into rose, and warm gold trim. */
+    public static final Palette DUSK = new Palette("Dusk",
+            0x2E1A38, 0xEDA56C, 0xFDF2EA, 0xD8B1B6, 0x92707F,
+            0x94D190, 0xF27080, 0xA6C0F2, false,
+            0xB84F7E, 0xF5D690, Motif.SUN, "Warm plum, gold");
 
-    /**
-     * Spring: a dark cherry-wood ground, a soft sakura-pink accent running into pale blush,
-     * and a pollen-yellow crown. Softer and paler than Bubblegum's hot pink, and on
-     * brown wood rather than plum, so the two pinks are easy to tell apart.
-     */
-    public static final Palette CHERRY_BLOSSOM = new Palette("Cherry Blossom",
-            0x24161A, 0xF7A8C4, 0xFFF2F6, 0xD9AFBD, 0x8E6B77,
-            0x8FD99A, 0xFF6B6B, 0x9FC9F0, false,
-            0xFFD3E2, 0xFFE08A, Motif.BLOSSOM, "Sakura petals, drifting");
+    /** Cherry-wood ground, a pale blossom accent and ivory-gold trim. */
+    public static final Palette SAKURA = new Palette("Sakura",
+            0x321F21, 0xF4BCC8, 0xFDF4F5, 0xD4B3B8, 0x8B6D71,
+            0x98D3A0, 0xEE7272, 0xA6C6EA, false,
+            0xC9728C, 0xEBD7A6, Motif.SAKURA, "Cherry wood, blossom");
 
-    /**
-     * A sweet shop: a dark chocolate ground, a mint accent running into candy pink, and a
-     * lemon-drop crown. Mint-to-pink is a pairing no other theme uses, so it reads as its
-     * own thing next to Bubblegum and Cherry Blossom.
-     */
-    public static final Palette CANDY = new Palette("Candy",
-            0x2A1A14, 0x4FE3C1, 0xFFF5EE, 0xE0BBA8, 0x957363,
-            0x8FE07A, 0xFF5A5A, 0x8FC6FF, false,
-            0xFF6FB5, 0xFFE45C, Motif.CANDY, "Mint and bubblegum, sprinkled");
+    /** Dark cocoa ground, an opal-mint accent running into soft rose, and cream trim. */
+    public static final Palette OPAL_MINT = new Palette("Opal Mint",
+            0x2C201D, 0x8EDCC3, 0xFBF6F0, 0xCDBBAE, 0x877569,
+            0x9CD88C, 0xF07670, 0x9FC8F0, false,
+            0xDB8FB6, 0xF5E6CB, Motif.OPAL, "Soft mint, cream");
 
     public static final List<Palette> ALL = List.of(
-            SLIME,
-            BUBBLEGUM,
-            BLUE_CRYSTAL,
-            RED_LAVA,
-            PURPLE_VOID,
-            GOLD_ROYAL,
-            OCEAN,
-            FOREST,
-            SNOW,
-            SUNSET,
-            CHERRY_BLOSSOM,
-            CANDY);
+            CLOVER, ROSE_QUARTZ, SAPPHIRE, EMBER, AMETHYST, ROYAL_GOLD,
+            PEARL_TIDE, EVERGREEN, WINTER_SILVER, DUSK, SAKURA, OPAL_MINT);
+
+    /** What these were called before 0.4.0, so a saved choice still finds its theme. */
+    private static final Map<String, Palette> FORMER = Map.ofEntries(
+            Map.entry("Bubblegum", ROSE_QUARTZ), Map.entry("Blue Crystal", SAPPHIRE), Map.entry("Red Lava", EMBER),
+            Map.entry("Purple Void", AMETHYST), Map.entry("Gold Royal", ROYAL_GOLD), Map.entry("Ocean", PEARL_TIDE),
+            Map.entry("Forest", EVERGREEN), Map.entry("Snow", WINTER_SILVER), Map.entry("Sunset", DUSK),
+            Map.entry("Cherry Blossom", SAKURA), Map.entry("Candy", OPAL_MINT));
+
+    /** The built-in theme of this name, past or present, or null. */
+    public static Palette builtIn(String name) {
+        for (Palette p : ALL) if (p.name.equals(name)) return p;
+        return name == null ? null : FORMER.get(name);
+    }
+
+    /**
+     * A palette from the five colours a player picks. The quieter text is mixed from the text and
+     * the ground, and text or accents too close to the ground to read are lightened until they do.
+     */
+    static Palette custom(String name, Palette base, int bg, int accent, int accent2, int crown, int text, Motif motif) {
+        int ground = mix(bg & 0xFFFFFF, 0x000000, .60f);
+        int t = readable(text, ground, 7f);
+        return new Palette(name, bg & 0xFFFFFF, readable(accent, ground, 3f), t,
+                readable(mix(t, bg & 0xFFFFFF, .34f), ground, 4.5f), readable(mix(t, bg & 0xFFFFFF, .62f), ground, 2.6f),
+                base.pos, base.neg, base.obs, false,
+                readable(accent2, ground, 1.8f), readable(crown, ground, 3f), motif, "Your theme");
+    }
+
+    private static int readable(int colour, int ground, float wanted) {
+        int c = colour & 0xFFFFFF;
+        for (int i = 0; i < 20 && contrast(c, ground) < wanted; i++) c = mix(c, 0xFFFFFF, .12f);
+        return c;
+    }
 
     // ── the surface ladder ────────────────────────────────────────────────────
 

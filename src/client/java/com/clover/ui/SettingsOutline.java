@@ -14,13 +14,8 @@ final class SettingsOutline {
 
     static Set<Integer> initiallyCollapsed(List<Setting> settings) {
         Set<Integer> collapsed = new HashSet<>();
-        List<Integer> sections = new ArrayList<>();
-        for (int i = 0; i < settings.size(); i++) if (settings.get(i) instanceof Setting.Section) sections.add(i);
-        // The first section opens - unless it is the only one and comes after the page's own
-        // rows. That is a grouped page's trailing Keybinds, which would otherwise open as its
-        // "first section" under every switch on the page.
-        boolean trailing = sections.size() == 1 && sections.getFirst() > 0;
-        for (int i = 0; i < sections.size(); i++) if (i > 0 || trailing) collapsed.add(sections.get(i));
+        for (int i = 0; i < settings.size(); i++)
+            if (settings.get(i) instanceof Setting.Section section && section.advanced()) collapsed.add(i);
         return collapsed;
     }
 

@@ -97,6 +97,19 @@ public final class Draw {
                 vertical ? ShapeRenderState.VERTICAL : ShapeRenderState.HORIZONTAL);
     }
 
+    /** A gradient from the top left corner to the bottom right. */
+    static void diagonal(GuiGraphicsExtractor g, ShapeRenderState.Kind kind, int x, int y, int w, int h, int radius, int from, int to) {
+        if (w <= 1 || h <= 1) return;
+        ShapeRenderState.submit(g, kind, x, y, w, h, Math.max(0, Math.min(radius, Math.min(w, h) / 2)), 15, from, to, ShapeRenderState.DIAGONAL);
+    }
+
+    /** A tiny four leaf clover, for a bullet, a slider's knob or a mark. */
+    public static void leaf(GuiGraphicsExtractor g, int cx, int cy, int size, int color) {
+        color = faded(color);
+        if (color >>> 24 == 0) return;
+        Mesh.leaves(g, cx + .5f, cy + .5f, size / 2f + .5f, color);
+    }
+
     /** The accent run into its partner: the fill of anything that is on. */
     public static void accentFill(GuiGraphicsExtractor g, int x, int y, int w, int h, int radius, float alpha) {
         gradient(g, x, y, w, h, radius, alpha(Theme.accent(), alpha), alpha(Theme.accent2(), alpha), false);
@@ -262,7 +275,7 @@ public final class Draw {
         color = faded(color);
         if (color >>> 24 == 0) return;
         g.blit(RenderPipelines.GUI_TEXTURED, SETTINGS_ICON, x, y,
-                0f, 0f, 12, 12, 32, 32, 32, 32, color);
+                0f, 0f, 12, 12, 128, 128, 128, 128, color);
     }
 
     /**
@@ -280,24 +293,6 @@ public final class Draw {
                 Math.max(0, radius - 1),
                 fill
         );
-    }
-
-    /**
-     * A pane of glass: a see-through fill with a faint rim and a lighter line along the
-     * top. The rim is what makes a translucent box read as glass rather than as a box
-     * nobody filled in; the top line is the light catching its edge. Both are the text
-     * colour at low alpha, so they follow the palette - pale on dark, dark on pale.
-     */
-    public static void glass(GuiGraphicsExtractor g, int x, int y, int w, int h, int radius) {
-        if (w <= 2 || h <= 2) return;
-        roundedOutline(g, x, y, w, h, radius, alpha(Theme.text(), 0.14f), alpha(Theme.bg(), 0.5f));
-        rect(g, x + radius, y + 1, w - radius * 2, 1, alpha(Theme.text(), 0.10f));
-    }
-
-    /** A pane inside a pane: no darker, just a rim and a breath of light. */
-    public static void glassInner(GuiGraphicsExtractor g, int x, int y, int w, int h, int radius) {
-        if (w <= 2 || h <= 2) return;
-        roundedOutline(g, x, y, w, h, radius, alpha(Theme.text(), 0.10f), alpha(Theme.text(), 0.04f));
     }
 
     /** Blend two ARGB colours. t=0 gives a, t=1 gives b. */
@@ -359,13 +354,19 @@ public final class Draw {
         return line;
     }
 
+    /** Dark text sits on a bright fill, where a drop shadow only smudges it. */
+    private static boolean shadowed(int color) {
+        int luma = ((color >> 16 & 0xFF) * 3 + (color >> 8 & 0xFF) * 6 + (color & 0xFF)) / 10;
+        return !flat && luma > 80;
+    }
+
     public static void text(GuiGraphicsExtractor g, Font font, String s,
                             int x, int y, int color) {
         color = faded(color);
         // Near-clear text is skipped rather than drawn: the font draws whatever alpha it is
         // given, and a fading label's shadow lingers as a smudge after the glyphs are gone.
         if (((color >>> 24) & 0xFF) < 6) return;
-        g.text(font, ordered(s), x, y, color, !flat);
+        g.text(font, ordered(s), x, y, color, shadowed(color));
     }
 
     public static void textRight(GuiGraphicsExtractor g, Font font, String s,
@@ -378,40 +379,42 @@ public final class Draw {
         text(g, font, s, cx - font.width(s) / 2, y, color);
     }
 
-    private static final Map<String, FormattedCharSequence> bold = new HashMap<>();
-    private static final Map<String, Integer> boldWidth = new HashMap<>();
-    private static Language boldIn;
+    /** Bold and title text, cached like {@link #ordered}: the strings repeat every frame. */
+    private record Styled(FormattedCharSequence line, int width) { }
+    private static final Map<String, Styled> bold = new HashMap<>(), titles = new HashMap<>();
+    private static Language styledIn;
+    private static int styledAt;
 
-    /** Bold, for titles and headings. Cached like {@link #ordered}: the strings repeat every frame. */
-    private static FormattedCharSequence bold(Font font, String s) {
+    private static Styled styled(Font font, String s, Map<String, Styled> cache, net.minecraft.network.chat.FontDescription face) {
         Language language = Language.getInstance();
-        if (language != boldIn) {
+        int scale = CloverFont.guiScale();
+        if (language != styledIn || scale != styledAt) {
             bold.clear();
-            boldWidth.clear();
-            boldIn = language;
+            titles.clear();
+            styledIn = language;
+            styledAt = scale;
         }
-        FormattedCharSequence line = bold.get(s);
-        if (line == null) {
-            if (bold.size() >= 1024) { bold.clear(); boldWidth.clear(); }
-            net.minecraft.network.chat.Component c = net.minecraft.network.chat.Component.literal(s)
-                    .withStyle(net.minecraft.ChatFormatting.BOLD);
-            line = language.getVisualOrder(c);
-            bold.put(s, line);
-            boldWidth.put(s, font.width(c));
+        Styled out = cache.get(s);
+        if (out == null) {
+            if (cache.size() >= 1024) cache.clear();
+            var c = net.minecraft.network.chat.Component.literal(s).withStyle(style -> style.withFont(face));
+            cache.put(s, out = new Styled(language.getVisualOrder(c), font.width(c)));
         }
-        return line;
+        return out;
     }
 
-    public static int boldWidth(Font font, String s) {
-        bold(font, s);
-        Integer w = boldWidth.get(s);
-        return w == null ? font.width(s) : w;
-    }
+    private static Styled bold(Font font, String s) { return styled(font, s, bold, CloverFont.BOLD); }
+
+    public static int boldWidth(Font font, String s) { return bold(font, s).width(); }
 
     public static void textBold(GuiGraphicsExtractor g, Font font, String s, int x, int y, int color) {
+        styledText(g, font, bold(font, s), x, y, color);
+    }
+
+    private static void styledText(GuiGraphicsExtractor g, Font font, Styled s, int x, int y, int color) {
         color = faded(color);
         if (((color >>> 24) & 0xFF) < 6) return;
-        g.text(font, bold(font, s), x, y, color, !flat);
+        g.text(font, s.line(), x, y, color, shadowed(color));
     }
 
     /** Cut a bold string to fit, with an ellipsis. */
@@ -432,18 +435,19 @@ public final class Draw {
         return gs == 1 ? 2f : (gs + 1f) / gs;
     }
 
-    /** A page title: bold, at the display scale. Returns its width in GUI units. */
+    /** A page title, in the title face at the display scale. Returns its width in GUI units. */
     public static int title(GuiGraphicsExtractor g, Font font, String s, int x, int y, int color) {
         float sc = displayScale();
+        Styled title = styled(font, s, titles, CloverFont.TITLE);
         if (g != null) {
             var pose = g.pose();
             pose.pushMatrix();
             pose.translate(x, y);
             pose.scale(sc, sc);
-            textBold(g, font, s, 0, 0, color);
+            styledText(g, font, title, 0, 0, color);
             pose.popMatrix();
         }
-        return Math.round(boldWidth(font, s) * sc);
+        return Math.round(title.width() * sc);
     }
 
     public static int titleHeight() {
@@ -472,53 +476,26 @@ public final class Draw {
     public static java.util.List<String> wrap(Font font, String s,
                                               int maxWidth, int maxLines) {
         java.util.List<String> out = new java.util.ArrayList<>();
-
-        StringBuilder line = new StringBuilder();
-
-        for (String word : s.split(" ")) {
-            String candidate = line.isEmpty()
-                    ? word
-                    : line + " " + word;
-
-            if (font.width(candidate) <= maxWidth) {
-                line.setLength(0);
-                line.append(candidate);
-                continue;
-            }
-
-            if (!line.isEmpty()) {
-                out.add(line.toString());
-            }
-
-            line.setLength(0);
-            line.append(word);
-
-            if (out.size() == maxLines - 1) break;
+        String rest = s.strip();
+        while (font.width(rest) > maxWidth && out.size() < maxLines - 1) {
+            int cut = breakAt(font, rest, maxWidth);
+            out.add(rest.substring(0, cut).stripTrailing());
+            rest = rest.substring(cut).stripLeading();
         }
-
-        if (out.size() < maxLines && !line.isEmpty()) {
-            out.add(line.toString());
+        if (font.width(rest) > maxWidth) {
+            // Whole words only, so the last line never ends in half of one.
+            int cut = breakAt(font, rest, maxWidth - font.width("..."));
+            rest = rest.substring(0, cut).stripTrailing() + "...";
         }
-
-        if (out.isEmpty()) {
-            return java.util.List.of(fit(font, s, maxWidth));
-        }
-
-        int last = out.size() - 1;
-        int consumed = 0;
-
-        for (String l : out) {
-            consumed += l.length() + 1;
-        }
-
-        if (consumed < s.length()) {
-            out.set(
-                    last,
-                    fit(font, out.get(last) + " ...", maxWidth)
-            );
-        }
-
+        out.add(rest);
         return out;
+    }
+
+    /** Where to end a line: after the last word that fits, or inside a word longer than the line. */
+    private static int breakAt(Font font, String s, int width) {
+        int fits = Math.max(1, font.plainSubstrByWidth(s, Math.max(1, width)).length());
+        int space = fits < s.length() && s.charAt(fits) == ' ' ? fits : s.lastIndexOf(' ', fits - 1);
+        return space > 0 ? space : fits;
     }
 
     /** A soft edge under a header or over a scroll boundary. */

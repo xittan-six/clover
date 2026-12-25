@@ -8,18 +8,23 @@ import net.minecraft.resources.Identifier;
 final class MenuIcons {
     private MenuIcons() { }
     private static final Identifier ATLAS = Identifier.fromNamespaceAndPath("clover", "textures/gui/navigation.png");
-    private static final int CELL = 32, COUNT = 27;
+    private static final int CELL = 128, COUNT = 38;
 
     /** Atlas cells by meaning, for callers that are not picking by category. */
     static final int GRID = 0, STAR = 1, SWORDS = 2, EYE = 3, CASTLE = 4, PICKAXE = 5, ARCHIVE = 6, CHAT = 7,
             SLIDERS = 8, MOVE = 9, PALETTE = 10, CROSSHAIR = 11, WRENCH = 12, SHIRT = 13, SPARKLES = 14, BOT = 15,
-            SEARCH = 20, BELL = 21, KEYBOARD = 22, BROADCAST = 23, SCROLL = 24, BONE = 25, MUSIC = 26;
+            SEARCH = 20, BELL = 21, KEYBOARD = 22, BROADCAST = 23, SCROLL = 24, BONE = 25, MUSIC = 26, USER = 27, CLOCK = 28, CALENDAR = 29, FLAME = 30,
+            PLAY = 31, SERVER = 32, MOUSE = 33, GAUGE = 34, CLOVER = 35, CHART = 36, TUNE = 37;
 
     static void icon(GuiGraphicsExtractor g, int index, int x, int y, int color) {
+        icon(g, index, x, y, 12, color);
+    }
+
+    static void icon(GuiGraphicsExtractor g, int index, int x, int y, int size, int color) {
         color = Draw.faded(color);
         if (color >>> 24 == 0) return;
         g.blit(RenderPipelines.GUI_TEXTURED, ATLAS, x, y, (float) index * CELL, 0f,
-                12, 12, CELL, CELL, CELL * COUNT, CELL, color);
+                size, size, CELL, CELL, CELL * COUNT, CELL, color);
     }
 
     enum Arrow { UP, RIGHT, DOWN, LEFT }
@@ -58,18 +63,42 @@ final class MenuIcons {
         icon(g, index(category), x, y, color);
     }
 
+    /** A feature's own icon, or its category's until it has one. */
+    static int index(Module module) {
+        return switch (module.id()) {
+            case "hud.stats" -> GAUGE;
+            case "clover.updates" -> BROADCAST;
+            case "inventory.calculator" -> GRID;
+            case "visual.gifs" -> SPARKLES;
+            case "hud.armor", "visual.rarity" -> SHIRT;
+            case "hud.pet" -> FLAME;
+            case "hud.cooldowns" -> CLOCK;
+            case "hud.inventoryPreview", "visual.fullbright", "visual.noFog" -> EYE;
+            case "qol.commands", "inventory.slotLock", "inventory.keyProfiles" -> KEYBOARD;
+            case "visual.camera", "visual.etherwarp" -> CROSSHAIR;
+            case "visual.animations" -> PLAY;
+            case "qol.auctionTotal", "hud.powder", "hud.scoreboard" -> CHART;
+            case "chat.drops" -> STAR;
+            case "alerts" -> BELL;
+            case "hud.commissions" -> SCROLL;
+            case "inventory.style" -> PALETTE;
+            case "hud.forge" -> WRENCH;
+            default -> index(module.category());
+        };
+    }
+
     /** The atlas cell for a category or tool name; the grid for anything unknown. */
     static int index(String category) {
         return switch (category == null ? "" : category) {
             case ModuleRegistry.FAVORITES -> 1;
-            case "Slayers" -> 2;
-            case "The End" -> 3;
-            case "Dungeons" -> 4;
+            case "Profile" -> USER;
             case "Mining" -> 5;
+            case "The End" -> EYE;
+            case "Year of the Seal" -> CALENDAR;
             case "Storage", "Inventory" -> 6;
-            case "Chat" -> 7;
+            case "Chat", "Chat & Alerts" -> 7;
             case "General", "Quality of Life" -> 8;
-            case "Edit HUD" -> 9;
+            case "Edit HUD", "HUD" -> 9;
             case "Keybinds" -> 22;
             case "Appearance" -> 10;
             case "Tools" -> 12;

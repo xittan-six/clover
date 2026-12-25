@@ -1,5 +1,31 @@
 package com.clover;
 
+import com.clover.hud.Alerts;
+import com.clover.mining.MiningHud;
+import com.clover.qol.AuctionTotal;
+import com.clover.qol.ChatSpam;
+import com.clover.qol.CommandBinds;
+import com.clover.qol.CopyChat;
+import com.clover.qol.DamageNumbers;
+import com.clover.qol.DropAlerts;
+import com.clover.qol.SlotLock;
+import com.clover.storage.SnapshotStore;
+import com.clover.storage.StoragePreview;
+import com.clover.storage.StorageSearch;
+import com.clover.visual.Animations;
+import com.clover.visual.ArmorHud;
+import com.clover.visual.CameraTweaks;
+import com.clover.visual.Cooldowns;
+import com.clover.visual.EnderNodeGlow;
+import com.clover.visual.Etherwarp;
+import com.clover.visual.ExplosionParticles;
+import com.clover.visual.Fullbright;
+import com.clover.visual.InventoryPreview;
+import com.clover.visual.NoFog;
+import com.clover.visual.NoItemReset;
+import com.clover.visual.PetHud;
+import com.clover.visual.RarityOutline;
+import com.clover.visual.WindowOpacity;
 import com.clover.hud.Alert;
 import com.clover.hud.ChatHudDrag;
 import com.clover.hud.Gifs;
@@ -31,7 +57,6 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -52,7 +77,7 @@ public class CloverClient implements ClientModInitializer {
      * a KeyMapping's own click counter is dead while a screen is open.
      */
     private static final KeyMapping OPEN = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-            "key.clover.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, KEYS));
+            "key.clover.menu", InputConstants.Type.KEYBOARD, InputConstants.KEY_RSHIFT, KEYS));
 
     private static ModuleRegistry registry;
     private boolean keyWasDown;
@@ -74,7 +99,7 @@ public class CloverClient implements ClientModInitializer {
     private static void openKey(int key) {
         OPEN.setKey(key == Keybinds.NONE ? OPEN.getDefaultKey()
                 : Keybinds.isMouse(key) ? InputConstants.Type.MOUSE.getOrCreate(Keybinds.mouseButton(key))
-                : InputConstants.Type.KEYSYM.getOrCreate(key));
+                : InputConstants.Type.KEYBOARD.getOrCreate(key));
         KeyMapping.resetMapping();
         Minecraft.getInstance().options.save();
     }
@@ -85,8 +110,42 @@ public class CloverClient implements ClientModInitializer {
             registry = new ModuleRegistry();
             registry.add(ServerStats.module());
             registry.add(Gifs.module());
+            registry.add(com.clover.hud.Sidebar.module());
+            registry.add(ArmorHud.module());
+            registry.add(PetHud.module());
+            registry.add(Cooldowns.module());
+            registry.add(InventoryPreview.module());
+            registry.add(DamageNumbers.module());
+            registry.add(Fullbright.module());
+            registry.add(NoFog.module());
+            registry.add(ExplosionParticles.module());
+            registry.add(Animations.module());
+            registry.add(NoItemReset.module());
+            registry.add(CameraTweaks.module());
+            registry.add(Etherwarp.module());
+            registry.add(EnderNodeGlow.module());
+            registry.add(WindowOpacity.module());
+            registry.add(CommandBinds.module());
+            registry.add(com.clover.update.Updater.module());
+            registry.add(RarityOutline.module());
+            registry.add(com.clover.visual.InventoryStyle.module());
+            registry.add(com.clover.ui.KeyProfiles.module());
+            registry.add(com.clover.ui.Calculator.module());
+            registry.add(com.clover.storage.StorageView.module());
+            registry.add(StoragePreview.module());
+            registry.add(SlotLock.module());
+            registry.add(AuctionTotal.module());
+            registry.add(Alerts.module());
+            registry.add(DropAlerts.module());
+            registry.add(CopyChat.module());
+            registry.add(ChatSpam.module());
+            registry.add(com.clover.events.BeachBallHelper.module());
+            registry.add(MiningHud.commissions());
+            registry.add(MiningHud.powder());
+            registry.add(MiningHud.forge());
             FeatureCatalog.publicLayout(registry);
             Config.load(registry);
+            SlotLock.load();
         }
         return registry;
     }
@@ -95,11 +154,37 @@ public class CloverClient implements ClientModInitializer {
     public void onInitializeClient() {
         Keybinds.openMenuKey(CloverClient::openKey, CloverClient::openKey);
         ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
-        HudLayout.init();
+        PlayStats.init();
+        SkyBlock.init();
         // Before every readout, so the GIFs are drawn under them.
         Gifs.init();
+        com.clover.hud.Pictures.init();
+        com.clover.hud.Sidebar.init();
         ChatHudDrag.init();
         ServerStats.init();
+        ArmorHud.init();
+        PetHud.init();
+        Cooldowns.init();
+        InventoryPreview.init();
+        DamageNumbers.init();
+        Etherwarp.init();
+        EnderNodeGlow.init();
+        com.clover.events.BeachBallHelper.init();
+        WindowOpacity.init();
+        RarityOutline.init();
+        com.clover.ui.KeyProfiles.init();
+        com.clover.ui.Calculator.init();
+        StoragePreview.init();
+        SlotLock.init();
+        Alerts.init();
+        DropAlerts.init();
+        CopyChat.init();
+        ChatSpam.init();
+        StorageSearch.init();
+        com.clover.storage.StorageView.init();
+        SnapshotStore.init();
+        MiningHud.init();
+        com.clover.update.Updater.init();
         HudElementRegistry.addLast(id("alert"), (g, delta) -> Alert.draw(g));
         // Last, so a toast sits over every readout including the popup above.
         HudElementRegistry.addLast(id("toast"), (g, delta) -> Toast.draw(g));
@@ -110,11 +195,18 @@ public class CloverClient implements ClientModInitializer {
                     Minecraft mc = Minecraft.getInstance();
                     mc.schedule(() -> open(mc));
                     return 1;
-                })));
+                }).then(ClientCommands.literal("alert").then(ClientCommands.argument("words", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c -> {
+                    c.getSource().sendFeedback(net.minecraft.network.chat.Component.literal(
+                            com.clover.hud.ChatAlerts.add(com.mojang.brigadier.arguments.StringArgumentType.getString(c, "words"))));
+                    return 1;
+                })))));
 
         // Saved when a menu closes as well as on exit, so a crash does not cost the session's changes.
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> Config.save(registry()));
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            // The game only hears letters while one of its own text boxes has focus. These draw their own.
+            if (menu(screen) || screen instanceof HudPlacementScreen || screen instanceof com.clover.ui.SlotScreen)
+                client.onTextInputFocusChange(screen, true);
             if (menu(screen) || screen instanceof HudPlacementScreen)
                 ScreenEvents.remove(screen).register(s -> Config.save(registry()));
         });
@@ -128,32 +220,32 @@ public class CloverClient implements ClientModInitializer {
         return screen instanceof CloverScreen || screen instanceof DropdownScreen || screen instanceof SettingsScreen;
     }
 
-    /** Back to wherever it was closed from: the browser, or the settings page that was open. */
+    /** The pages menu always opens on your profile. */
     private static void open(Minecraft client) {
-        if (!menu(client.screen)) UiSounds.open();
+        if (!menu(client.gui.screen())) UiSounds.open();
         if (Theme.dropdown()) {
-            client.setScreen(new DropdownScreen(registry()));
+            client.gui.setScreen(new DropdownScreen(registry()));
             return;
         }
-        CloverScreen browser = new CloverScreen("Clover", registry());
-        String open = SettingsScreen.openModule();
-        Module page = open == null ? null
-                : registry().all().stream().filter(m -> m.id().equals(open)).findFirst().orElse(null);
-        client.setScreen(page == null ? browser : new SettingsScreen(browser, "Clover", page));
+        CloverScreen.home();
+        client.gui.setScreen(new CloverScreen("Clover", registry()));
     }
 
     private void onTick(Minecraft client) {
         if (client.getWindow() == null) return;
         // ./gradlew runClient -PmenuPreview opens the menu over the title screen.
         boolean preview = FabricLoader.getInstance().isDevelopmentEnvironment() && Boolean.getBoolean("clover.menuPreview");
-        if (preview && !previewOpened && client.screen instanceof TitleScreen) {
+        if (preview && !previewOpened && client.gui.screen() instanceof TitleScreen) {
             previewOpened = true;
             open(client);
         }
 
         int key = openKey();
         boolean down = key != Keybinds.NONE && Keybinds.isDown(client.getWindow(), key);
-        if (down && !keyWasDown && client.screen == null && client.level != null) open(client);
+        // The press is also counted, because a tap shorter than a tick is never seen held down.
+        boolean tapped = false;
+        while (OPEN.consumeClick()) tapped = true;
+        if ((tapped || down && !keyWasDown) && client.gui.screen() == null && client.level != null) open(client);
         keyWasDown = down;
 
         Set<Integer> held = new HashSet<>();
@@ -161,7 +253,7 @@ public class CloverClient implements ClientModInitializer {
             if (Keybinds.isDown(client.getWindow(), bound)) held.add(bound);
         // Only with no screen open, or the press that binds a key would also fire it. Held keys
         // are still tracked behind a menu, so one assigned there does not fire as it closes.
-        if (client.screen == null && client.level != null) fireBinds(held);
+        if (client.gui.screen() == null && client.level != null) fireBinds(held);
         heldBinds.clear();
         heldBinds.addAll(held);
     }
@@ -175,6 +267,8 @@ public class CloverClient implements ClientModInitializer {
                 Toast.toggled(m.title(), m.isEnabled());
             }
         }
+        for (Setting.Command bind : CommandBinds.all())
+            if (pressed(down, Keybinds.get(bind.id()))) CommandBinds.fire(bind);
         for (Module m : registry().all()) {
             if (!m.implemented() || m.group() || !m.isEnabled() || !m.hasSettings()) continue;
             for (Setting s : m.settings())

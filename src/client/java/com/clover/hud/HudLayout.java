@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -51,8 +50,6 @@ public final class HudLayout {
     /** Where each element was last drawn, {x, y, w, h}, for anything that wants to be clicked. */
     private static final Map<String, int[]> BOUNDS = new LinkedHashMap<>();
     private static final Map<String, Screen> BOUNDS_SCREEN = new LinkedHashMap<>();
-    private static final List<String> MENU_REQUESTS = new ArrayList<>();
-    private static boolean drawingOverMenu;
     /** When each element last drew for real, so Edit HUD can show only what is up right now. */
     private static final Map<String, Long> LIVE = new java.util.HashMap<>();
     /**
@@ -70,27 +67,12 @@ public final class HudLayout {
         return t != null && System.currentTimeMillis() - t < ms;
     }
 
-    public static void init() {
-        ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
-            if (!(screen instanceof AbstractContainerScreen<?>)) return;
-            ScreenEvents.afterExtract(screen).register((s, g, mx, my, delta) -> {
-                List<String> requested = List.copyOf(MENU_REQUESTS);
-                MENU_REQUESTS.clear();
-                if (mc.screen != s) return;
-                List<String> stale = BOUNDS_SCREEN.entrySet().stream()
-                        .filter(e -> e.getValue() == s && !requested.contains(e.getKey()))
-                        .map(Map.Entry::getKey).toList();
-                for (String id : stale) { BOUNDS.remove(id); BOUNDS_SCREEN.remove(id); }
-                drawingOverMenu = true;
-                try {
-                    // Inventory contents and native tooltips have already been extracted.
-                    // Keep the menu HUD on its own layer; slot/recipe guards still apply.
-                    if (!requested.isEmpty()) g.nextStratum();
-                    for (String id : requested) draw(id, g, mc.font, false);
-                } finally { drawingOverMenu = false; }
-            });
-            ScreenEvents.remove(screen).register(s -> MENU_REQUESTS.clear());
-        });
+    /** Whether the tab list is up. Asked the way the game does, so both change on the same frame. */
+    static boolean tabList() {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || !mc.options.keyPlayerList.isDown()) return false;
+        return !mc.isLocalServer() || mc.player.connection.getListedOnlinePlayers().size() > 1
+                || mc.level.getScoreboard().getDisplayObjective(net.minecraft.world.scores.DisplaySlot.LIST) != null;
     }
 
     /**
@@ -102,7 +84,7 @@ public final class HudLayout {
         long now = System.currentTimeMillis();
         List<int[]> out = new ArrayList<>();
         for (Map.Entry<String, int[]> e : BOUNDS.entrySet()) {
-            if (BOUNDS_SCREEN.get(e.getKey()) != mc.screen) continue;
+            if (BOUNDS_SCREEN.get(e.getKey()) != mc.gui.screen()) continue;
             Long t = LIVE.get(e.getKey());
             int[] b = e.getValue();
             if (t == null || now - t > ms || b[2] <= 0 || b[3] <= 0) continue;
@@ -114,7 +96,7 @@ public final class HudLayout {
         var mc = net.minecraft.client.Minecraft.getInstance();
         // Opening chat must not reuse hit boxes drawn in the world or another menu.
         // The next HUD frame records its actual screen before any control is clickable.
-        if (BOUNDS_SCREEN.get(id) != mc.screen) return null;
+        if (BOUNDS_SCREEN.get(id) != mc.gui.screen()) return null;
         return BOUNDS.get(id);
     }
 
@@ -149,34 +131,20 @@ public final class HudLayout {
      * element sits in, so its accent tick lands on the outside edge.
      */
     public static void draw(String id, GuiGraphicsExtractor g, Font font, boolean sample) {
-        draw(id, g, font, sample, false);
-    }
-
-    /**
-     * @param overMenus allow a window-specific readout inside its native menu.
-     *                  Ordinary trackers render around inventories, avoiding their
-     *                  slots and recipe panes so invisible controls cannot steal clicks.
-     */
-    public static void draw(String id, GuiGraphicsExtractor g, Font font, boolean sample, boolean overMenus) {
-        // Hidden from Edit HUD: never drawn in game, still placeable in the editor.
-        if (!sample && HIDDEN.contains(id)) { BOUNDS.remove(id); BOUNDS_SCREEN.remove(id); return; }
+        // Hidden from Edit HUD: never drawn in game, still placeable in the editor. And the tab
+        // list has the screen to itself. Open screens need nothing here: they are drawn after
+        // the HUD, so it is always behind them.
+        if (!sample && (HIDDEN.contains(id) || tabList())) { BOUNDS.remove(id); BOUNDS_SCREEN.remove(id); return; }
         Element e = ELEMENTS.get(id);
         if (e == null) return;
         var mc = net.minecraft.client.Minecraft.getInstance();
-        if (!sample && !overMenus && mc.screen instanceof AbstractContainerScreen<?> && !drawingOverMenu) {
-            // Render after inventory blur, but before recipe panes. Only HUDs
-            // whose own module called draw this frame are eligible, preserving their
-            // active/paused visibility rules instead of displaying every sample.
-            if (!MENU_REQUESTS.contains(id)) MENU_REQUESTS.add(id);
-            return;
-        }
         int sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight();
         float s = scale(id);
         int[] size = sample ? null : SIZES.get(id);
         if (size == null || size[0] <= 0 || size[1] <= 0) size = e.renderer().draw(null, font, 0, 0, sample);
         int w = Math.round(size[0] * s), h = Math.round(size[1] * s);
         int x = x(id, w, sw), y = y(id, h, sh);
-        if (!sample && !overMenus && mc.screen instanceof AbstractContainerScreen<?> container
+        if (!sample && mc.gui.screen() instanceof AbstractContainerScreen<?> container
                 && x < container.leftPos + container.imageWidth && x + w > container.leftPos
                 && y < container.topPos + container.imageHeight && y + h > container.topPos) {
             BOUNDS.remove(id);
@@ -187,7 +155,7 @@ public final class HudLayout {
         int[] bounds = BOUNDS.get(id);
         if (bounds == null) BOUNDS.put(id, new int[]{x, y, w, h});
         else { bounds[0] = x; bounds[1] = y; bounds[2] = w; bounds[3] = h; }
-        BOUNDS_SCREEN.put(id, mc.screen);
+        BOUNDS_SCREEN.put(id, mc.gui.screen());
         if (!sample) LIVE.put(id, System.currentTimeMillis());
         // The element's own style from Edit HUD: a backing behind it, its opacity and whether
         // its text has a shadow. Opacity and shadow go through Draw's own switches, which every
@@ -255,7 +223,6 @@ public final class HudLayout {
         reset(id);
         BOUNDS.remove(id);
         BOUNDS_SCREEN.remove(id);
-        MENU_REQUESTS.remove(id);
         LIVE.remove(id);
         SIZES.remove(id);
     }

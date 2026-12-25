@@ -7,9 +7,10 @@ import com.clover.ui.Module;
 import com.clover.ui.Setting;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -17,12 +18,15 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.PointerBuffer;
-import org.lwjgl.system.MemoryStack;
+import org.lwjgl.sdl.SDLDialog;
+import org.lwjgl.sdl.SDLError;
+import org.lwjgl.sdl.SDL_DialogFileCallback;
+import org.lwjgl.sdl.SDL_DialogFileFilter;
 import org.lwjgl.system.MemoryUtil;
-import org.lwjgl.util.tinyfd.TinyFileDialogs;
+import org.lwjgl.system.Pointer;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -70,9 +74,10 @@ public final class Gifs {
         settings.add(new Setting.Note("Your GIFs", Gifs::status));
         settings.add(new Setting.Action("Add a GIF", "Pick one or more GIFs from your computer.", "Choose", () -> choose(null)));
         settings.add(new Setting.Action("Move and resize", "Drag a GIF to move it. Scroll over it or drag its corner to resize it.", "Open", HudPlacementScreen::open));
+        settings.add(Setting.Section.advanced("How GIFs are drawn."));
         settings.add(new Setting.Toggle("Smooth GIFs", "Softens a GIF that is drawn bigger than it is. Turn off for sharp pixel art.",
                 () -> smooth, v -> smooth = v));
-        return new Module(MODULE, "Screen GIFs", "Put GIFs from your computer on the screen, at any size.",
+        return new Module(MODULE, "Screen GIFs", "Put your own GIFs on screen.",
                 "General", () -> enabled, v -> enabled = v, settings);
     }
 
@@ -81,10 +86,10 @@ public final class Gifs {
             for (Identifier old : retired) mc.getTextureManager().release(old);
             retired.clear();
         });
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("clover", "gifs"), (g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.PLAYER_LIST, Identifier.fromNamespaceAndPath("clover", "gifs"), (g, delta) -> {
             Minecraft mc = Minecraft.getInstance();
-            if (!enabled || mc.options.hideGui || mc.player == null) return;
-            for (Gif gif : gifs) HudLayout.draw(gif.id, g, mc.font, false);
+            if (!enabled || mc.gui.hud.isHidden() || mc.player == null) return;
+            for (Gif gif : gifs) HudLayout.draw(gif.id, g, com.clover.ui.CloverFont.get(), false);
         });
     }
 
@@ -109,29 +114,45 @@ public final class Gifs {
 
     private static volatile boolean choosing;
 
-    /** Opens the computer's own file picker. It waits for an answer, so not on the game's thread. */
+    /** Kept until the next pick: SDL may call it from another thread, any time after choose() returns. */
+    private static SDL_DialogFileCallback picked;
+
     static void choose(Consumer<Added> then) {
+        pick("GIF pictures", "gif", true, files -> add(files, then),
+                () -> tell(then, null, "Couldn't open the file picker. Drag the GIF onto this window instead."));
+    }
+
+    /**
+     * Opens the computer's own file picker, which answers later through a callback.
+     * {@code then} may be called on any thread, {@code failed} on the game's.
+     */
+    static void pick(String kind, String endings, boolean many, Consumer<List<Path>> then, Runnable failed) {
         if (choosing) return;
         choosing = true;
-        Thread t = new Thread(() -> {
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                PointerBuffer types = stack.mallocPointer(1);
-                types.put(stack.UTF8("*.gif")).flip();
-                String picked = TinyFileDialogs.tinyfd_openFileDialog("Add a GIF", null, types, "GIF pictures", true);
-                if (picked != null) {
-                    List<Path> files = new ArrayList<>();
-                    for (String s : picked.split("\\|")) if (!s.isBlank()) files.add(Path.of(s));
-                    add(files, then);
+        ByteBuffer name = MemoryUtil.memUTF8(kind), pattern = MemoryUtil.memUTF8(endings);
+        SDL_DialogFileFilter.Buffer types = SDL_DialogFileFilter.calloc(1);
+        types.get(0).name(name).pattern(pattern);
+        if (picked != null) picked.free();
+        picked = SDL_DialogFileCallback.create((userdata, list, filter) -> {
+            try {
+                // No list is an error, an empty one is a cancel.
+                if (list == MemoryUtil.NULL) {
+                    System.err.println("[Clover] no file picker: " + SDLError.SDL_GetError());
+                    Minecraft.getInstance().execute(failed);
+                    return;
                 }
-            } catch (RuntimeException | LinkageError e) {
-                System.err.println("[Clover] no file picker: " + e);
-                Minecraft.getInstance().execute(() -> tell(then, null, "Couldn't open the file picker. Drag the GIF onto this window instead."));
+                List<Path> files = new ArrayList<>();
+                for (long at = list, s; (s = MemoryUtil.memGetAddress(at)) != MemoryUtil.NULL; at += Pointer.POINTER_SIZE)
+                    files.add(Path.of(MemoryUtil.memUTF8(s)));
+                then.accept(files);
             } finally {
+                MemoryUtil.memFree(name);
+                MemoryUtil.memFree(pattern);
+                types.free();
                 choosing = false;
             }
-        }, "Clover GIF picker");
-        t.setDaemon(true);
-        t.start();
+        });
+        SDLDialog.SDL_ShowOpenFileDialog(picked, MemoryUtil.NULL, Minecraft.getInstance().getWindow().handle(), types, (ByteBuffer) null, many);
     }
 
     /** What came of adding a file: its element's id, or null when it could not be added, and words for the player. */

@@ -1,6 +1,6 @@
 package com.clover.ui;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -24,7 +24,7 @@ record ShapeRenderState(Kind kind, Matrix3x2fc pose, int x, int y, int w, int h,
     enum Kind { ROUNDED, RING, FRAME, CORNERS, BADGE }
 
     /** Gradient directions. */
-    static final int FLAT = 0, VERTICAL = 1, HORIZONTAL = 2;
+    static final int FLAT = 0, VERTICAL = 1, HORIZONTAL = 2, DIAGONAL = 3;
 
     static void submit(GuiGraphicsExtractor g, Kind kind, int x, int y, int w, int h,
                        int radius, int corners, int colour) {
@@ -104,7 +104,7 @@ record ShapeRenderState(Kind kind, Matrix3x2fc pose, int x, int y, int w, int h,
     /** The colour at a point: flat, or the gradient's blend for where the point sits. */
     private int col(float px, float py) {
         if (grad == FLAT) return colour;
-        float t = grad == VERTICAL ? (py - y) / Math.max(1f, h) : (px - x) / Math.max(1f, w);
+        float t = grad == DIAGONAL ? ((px - x) / Math.max(1f, w) + (py - y) / Math.max(1f, h)) / 2 : grad == VERTICAL ? (py - y) / Math.max(1f, h) : (px - x) / Math.max(1f, w);
         return Draw.lerp(colour, colour2, t);
     }
 
@@ -148,13 +148,13 @@ record ShapeRenderState(Kind kind, Matrix3x2fc pose, int x, int y, int w, int h,
         }
     }
 
-    /** A ring's quarter: a one-unit band at the radius, soft on both of its edges. */
+    /** A ring's quarter: a one-unit band at the radius, its soft edges half outside it so it is as strong as the sides. */
     private void arc(VertexConsumer out, int cx, int cy, int r, double a0) {
         if (r <= 0) return;
         float f = Math.min(pixel(), .5f);
         float outer = r, inner = Math.max(0, r - 1);
         int n = segments(r);
-        float[] radii = {inner, inner + f, outer - f, outer};
+        float[] radii = {Math.max(0, inner - f / 2), inner + f / 2, outer - f / 2, outer + f / 2};
         for (int i = 0; i < n; i++) {
             double t0 = a0 + Math.PI / 2 * i / n, t1 = a0 + Math.PI / 2 * (i + 1) / n;
             float c0 = (float) Math.cos(t0), s0 = (float) Math.sin(t0), c1 = (float) Math.cos(t1), s1 = (float) Math.sin(t1);

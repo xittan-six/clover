@@ -1,5 +1,6 @@
 package com.clover.hud;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.clover.ui.Draw;
 import com.clover.ui.Theme;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -41,7 +42,7 @@ public final class ChatHudDrag {
             if (!(screen instanceof ChatScreen) || !HudLayout.interactiveScreen(screen)) return;
             reset();
             ScreenMouseEvents.allowMouseClick(screen).register((s, click) -> {
-                pressed = enabled && click.button() == 0 && !mc.options.hideGui ? at(click.x(), click.y()) : null;
+                pressed = enabled && click.button() == InputConstants.MOUSE_BUTTON_LEFT && !mc.gui.hud.isHidden() ? at(click.x(), click.y()) : null;
                 if (pressed != null) {
                     int[] b = HudLayout.bounds(pressed);
                     pressX = click.x(); pressY = click.y();
@@ -70,7 +71,7 @@ public final class ChatHudDrag {
                 return !moved;
             });
             ScreenEvents.afterExtract(screen).register((s, g, mx, my, delta) -> {
-                if (mc.options.hideGui || !enabled) return;
+                if (mc.gui.hud.isHidden() || !enabled) return;
                 String hot = dragging != null ? dragging : at(mx, my);
                 int[] b = hot == null ? null : HudLayout.bounds(hot);
                 if (b == null) return;
