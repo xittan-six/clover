@@ -10,9 +10,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -35,8 +37,8 @@ import java.util.regex.Pattern;
  * A blocked target is not drawn in a second colour: a box is a promise the warp works,
  * and the absence of one is a clear enough no.
  *
- * The range is read off the item's own lore rather than fixed, so a tuned blade or a
- * different sword with the ability gets its own number.
+ * The range is read off the item rather than fixed, so a tuned blade gets its own number.
+ * An Etherwarp Conduit warps without sneaking.
  *
  * The box is a gizmo, like the Voidgloom marks: the game's own 3D shape, added fresh
  * every frame, so it sits on the block with depth and thickness. The first version
@@ -77,12 +79,11 @@ public final class Etherwarp {
         LocalPlayer player = mc.player;
         Level level = mc.level;
         if (player == null || level == null || mc.gui.screen() != null) return;
-        if (!player.isShiftKeyDown()) return;
-        int range = range(player.getMainHandItem());
-        if (range <= 0) return;
+        Warp warp = warp(player.getMainHandItem());
+        if (warp.range() <= 0 || warp.sneak() && !player.isShiftKeyDown()) return;
 
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
-        Target t = target(level, player.getEyePosition(partial), player.getViewVector(partial), range);
+        Target t = target(level, player.getEyePosition(partial), player.getViewVector(partial), warp.range());
         if (t == null || !t.clear) return;
 
         int raw = colour;
@@ -143,36 +144,52 @@ public final class Etherwarp {
     }
 
     private static final Pattern RANGE = Pattern.compile("up to (\\d+) blocks");
+    /** Before the up to four blocks that Transmission Tuners add. */
+    private static final int BASE = 57;
+
+    /** How far an item warps, 0 for not at all, and whether you have to sneak for it. */
+    private record Warp(int range, boolean sneak) {
+        static final Warp NONE = new Warp(0, true);
+    }
+
     private static ItemStack lastStack;
-    private static int lastRange;
+    private static Warp lastWarp = Warp.NONE;
 
     /**
-     * The Etherwarp range in the held item's lore, or 0 if it has no Etherwarp. Cached
-     * on the stack itself: the hotbar hands back the same object every frame until the
-     * server replaces it, so the lore is only read when the item actually changes.
+     * Cached on the stack itself: the hotbar hands back the same object every frame until the
+     * server replaces it, so the item is only read when it actually changes.
      */
-    private static int range(ItemStack s) {
-        if (s == lastStack) return lastRange;
-        lastStack = s;
-        lastRange = 0;
-        ItemLore lore = s.get(DataComponents.LORE);
-        if (lore == null) return 0;
-        boolean ether = false;
-        for (Component c : lore.lines()) {
-            // The server writes its lore as legacy codes in the string - "up to §a57
-            // blocks§7 away" - which the first version matched against and never found.
-            String line = Text.strip(c.getString());
-            // Only after the ability's own header, so Instant Transmission's "12 blocks
-            // ahead" on the same blade can never be taken for the range.
-            if (line.contains("Ether")) ether = true;
-            if (!ether) continue;
-            Matcher m = RANGE.matcher(line);
-            if (m.find()) {
-                lastRange = Integer.parseInt(m.group(1));
-                break;
-            }
+    private static Warp warp(ItemStack s) {
+        if (s != lastStack) {
+            lastStack = s;
+            lastWarp = read(s);
         }
-        return lastRange;
+        return lastWarp;
+    }
+
+    /**
+     * SkyBlock's own notes on the item say whether it has Etherwarp and how it is tuned. The
+     * ability's text is only the fallback: its wording can change, and it is wrapped onto two lines
+     * at a place that depends on the words, so it is read as one piece.
+     */
+    private static Warp read(ItemStack s) {
+        CustomData data = s.get(DataComponents.CUSTOM_DATA);
+        if (data != null) {
+            CompoundTag tag = data.copyTag();
+            boolean conduit = tag.getStringOr("id", "").equals("ETHERWARP_CONDUIT");
+            if (conduit || tag.getIntOr("ethermerge", 0) > 0) return new Warp(BASE + tag.getIntOr("tuned_transmission", 0), !conduit);
+        }
+        ItemLore lore = s.get(DataComponents.LORE);
+        if (lore == null) return Warp.NONE;
+        StringBuilder text = new StringBuilder();
+        for (Component c : lore.lines()) {
+            String line = Text.plain(c);
+            // Only from the ability's own header, so Instant Transmission's "12 blocks
+            // ahead" on the same blade can never be taken for the range.
+            if (!text.isEmpty() || line.contains("Ether Transmission")) text.append(line).append(' ');
+        }
+        Matcher m = RANGE.matcher(text);
+        return m.find() ? new Warp(Integer.parseInt(m.group(1)), true) : Warp.NONE;
     }
 
     /**

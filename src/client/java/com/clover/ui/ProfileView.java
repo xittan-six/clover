@@ -28,6 +28,9 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.11.1", "Etherwarp", List.of(
+                    "Etherwarp Outline shows on Hypixel's Aspect of the Void and Aspect of the End",
+                    "It also works with the Etherwarp Conduit, without sneaking")),
             new Release("v0.11.0", "Restart to update", List.of(
                     "Clover looks for new versions while you play",
                     "It tells you when a restart will install one")),
