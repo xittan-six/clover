@@ -1,0 +1,10 @@
+Clover contains original Clover files, files adapted from Goopendium, and
+third-party components.
+
+The incorporated Endsight source is released under the Unlicense; see
+LICENSES/ENDSIGHT-UNLICENSE.txt. Third-party components retain their own
+license terms and notices; see UPSTREAM-CREDITS.md and notices under
+src/main/resources.
+
+No blanket license is asserted here for the original Goopendium or Clover
+contributions.

@@ -1,0 +1,11 @@
+{
+	"required": true,
+	"package": "com.clover.hooks",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ServerClockMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

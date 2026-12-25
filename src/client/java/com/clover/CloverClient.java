@@ -1,0 +1,188 @@
+package com.clover;
+
+import com.clover.hud.Alert;
+import com.clover.hud.ChatHudDrag;
+import com.clover.hud.Gifs;
+import com.clover.hud.HudLayout;
+import com.clover.hud.HudPlacementScreen;
+import com.clover.hud.ServerStats;
+import com.clover.hud.Toast;
+import com.clover.ui.CloverScreen;
+import com.clover.ui.DropdownScreen;
+import com.clover.ui.FeatureCatalog;
+import com.clover.ui.Keybinds;
+import com.clover.ui.Module;
+import com.clover.ui.ModuleRegistry;
+import com.clover.ui.Setting;
+import com.clover.ui.SettingsScreen;
+import com.clover.ui.Theme;
+import com.clover.ui.UiSounds;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.resources.Identifier;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.HashSet;
+import java.util.Set;
+
+/**
+ * Opens the menu and owns the list of modules.
+ *
+ * The registry lives here rather than in com.clover.ui, which draws modules and knows
+ * nothing about which ones exist. Adding a feature is a line in {@link #registry()} and one
+ * in {@link FeatureCatalog#publicLayout}.
+ */
+public class CloverClient implements ClientModInitializer {
+
+    public static final KeyMapping.Category KEYS = KeyMapping.Category.register(id("clover"));
+
+    /**
+     * A real KeyMapping, so it can be rebound in Controls, but polled rather than consumed:
+     * a KeyMapping's own click counter is dead while a screen is open.
+     */
+    private static final KeyMapping OPEN = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.clover.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, KEYS));
+
+    private static ModuleRegistry registry;
+    private boolean keyWasDown;
+    private boolean previewOpened;
+    /** Which bound keys were down last tick, so a held key fires once. */
+    private final Set<Integer> heldBinds = new HashSet<>();
+
+    private static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath("clover", path);
+    }
+
+    private static int openKey() {
+        if (OPEN.isUnbound()) return Keybinds.NONE;
+        InputConstants.Key key = KeyMappingHelper.getBoundKeyOf(OPEN);
+        return key.getType() == InputConstants.Type.MOUSE ? Keybinds.mouse(key.getValue()) : key.getValue();
+    }
+
+    /** Through the game's options, so the choice is saved and Controls shows the same key. */
+    private static void openKey(int key) {
+        OPEN.setKey(key == Keybinds.NONE ? OPEN.getDefaultKey()
+                : Keybinds.isMouse(key) ? InputConstants.Type.MOUSE.getOrCreate(Keybinds.mouseButton(key))
+                : InputConstants.Type.KEYSYM.getOrCreate(key));
+        KeyMapping.resetMapping();
+        Minecraft.getInstance().options.save();
+    }
+
+    /** Built once so a toggle survives closing and reopening the screen. */
+    public static ModuleRegistry registry() {
+        if (registry == null) {
+            registry = new ModuleRegistry();
+            registry.add(ServerStats.module());
+            registry.add(Gifs.module());
+            FeatureCatalog.publicLayout(registry);
+            Config.load(registry);
+        }
+        return registry;
+    }
+
+    @Override
+    public void onInitializeClient() {
+        Keybinds.openMenuKey(CloverClient::openKey, CloverClient::openKey);
+        ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
+        HudLayout.init();
+        // Before every readout, so the GIFs are drawn under them.
+        Gifs.init();
+        ChatHudDrag.init();
+        ServerStats.init();
+        HudElementRegistry.addLast(id("alert"), (g, delta) -> Alert.draw(g));
+        // Last, so a toast sits over every readout including the popup above.
+        HudElementRegistry.addLast(id("toast"), (g, delta) -> Toast.draw(g));
+
+        // Opened next tick, because the chat screen that ran the command closes itself after this returns.
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, ctx) ->
+                dispatcher.register(ClientCommands.literal("clover").executes(c -> {
+                    Minecraft mc = Minecraft.getInstance();
+                    mc.schedule(() -> open(mc));
+                    return 1;
+                })));
+
+        // Saved when a menu closes as well as on exit, so a crash does not cost the session's changes.
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> Config.save(registry()));
+        ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            if (menu(screen) || screen instanceof HudPlacementScreen)
+                ScreenEvents.remove(screen).register(s -> Config.save(registry()));
+        });
+
+        // Building the registry loads the config, so do it now rather than on the first open.
+        // After the inits above: restoring HUD positions needs the readouts registered.
+        registry();
+    }
+
+    private static boolean menu(Object screen) {
+        return screen instanceof CloverScreen || screen instanceof DropdownScreen || screen instanceof SettingsScreen;
+    }
+
+    /** Back to wherever it was closed from: the browser, or the settings page that was open. */
+    private static void open(Minecraft client) {
+        if (!menu(client.screen)) UiSounds.open();
+        if (Theme.dropdown()) {
+            client.setScreen(new DropdownScreen(registry()));
+            return;
+        }
+        CloverScreen browser = new CloverScreen("Clover", registry());
+        String open = SettingsScreen.openModule();
+        Module page = open == null ? null
+                : registry().all().stream().filter(m -> m.id().equals(open)).findFirst().orElse(null);
+        client.setScreen(page == null ? browser : new SettingsScreen(browser, "Clover", page));
+    }
+
+    private void onTick(Minecraft client) {
+        if (client.getWindow() == null) return;
+        // ./gradlew runClient -PmenuPreview opens the menu over the title screen.
+        boolean preview = FabricLoader.getInstance().isDevelopmentEnvironment() && Boolean.getBoolean("clover.menuPreview");
+        if (preview && !previewOpened && client.screen instanceof TitleScreen) {
+            previewOpened = true;
+            open(client);
+        }
+
+        int key = openKey();
+        boolean down = key != Keybinds.NONE && Keybinds.isDown(client.getWindow(), key);
+        if (down && !keyWasDown && client.screen == null && client.level != null) open(client);
+        keyWasDown = down;
+
+        Set<Integer> held = new HashSet<>();
+        for (int bound : Keybinds.all().values())
+            if (Keybinds.isDown(client.getWindow(), bound)) held.add(bound);
+        // Only with no screen open, or the press that binds a key would also fire it. Held keys
+        // are still tracked behind a menu, so one assigned there does not fire as it closes.
+        if (client.screen == null && client.level != null) fireBinds(held);
+        heldBinds.clear();
+        heldBinds.addAll(held);
+    }
+
+    /** Run whatever the newly pressed keys are for. Walks the registry, so a key cannot outlive its module. */
+    private void fireBinds(Set<Integer> down) {
+        if (heldBinds.containsAll(down)) return;
+        for (Module m : registry().all()) {
+            if (pressed(down, Keybinds.get(Keybinds.moduleId(m))) && m.togglable()) {
+                m.toggle();
+                Toast.toggled(m.title(), m.isEnabled());
+            }
+        }
+        for (Module m : registry().all()) {
+            if (!m.implemented() || m.group() || !m.isEnabled() || !m.hasSettings()) continue;
+            for (Setting s : m.settings())
+                if (s instanceof Setting.KeyAction a && pressed(down, Keybinds.get(a.id()))) a.run().run();
+        }
+    }
+
+    private boolean pressed(Set<Integer> down, int key) {
+        return key != Keybinds.NONE && down.contains(key) && !heldBinds.contains(key);
+    }
+}

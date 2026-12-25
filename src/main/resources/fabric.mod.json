@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "clover",
+  "version": "${version}",
+  "name": "Clover",
+  "description": "A Hypixel Skyblock client mod with a themed menu and an editable HUD.",
+  "authors": [
+    "Clover contributors",
+    "Goopendium contributors",
+    "Fear (Endsight upstream)"
+  ],
+  "license": "Unlicense",
+  "environment": "client",
+  "accessWidener": "clover.accesswidener",
+  "mixins": [
+    {
+      "config": "clover.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "entrypoints": {
+    "client": [
+      "com.clover.CloverClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.1",
+    "minecraft": "~26.1.2",
+    "java": ">=25",
+    "fabric-api": ">=0.155.0"
+  }
+}
