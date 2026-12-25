@@ -1,0 +1,32 @@
+name: Release
+
+# Only ever started by hand: Actions, Release, Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Build
+        run: ./gradlew build --console=plain
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^mod_version=//p' gradle.properties)
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "::error::Clover $version is already released. Raise mod_version in gradle.properties first."
+            exit 1
+          fi
+          gh release create "v$version" "build/libs/clover-$version.jar" \
+            --target "$GITHUB_SHA" --title "Clover $version" --notes-file RELEASE_NOTES.md

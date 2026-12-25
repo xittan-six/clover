@@ -26,7 +26,9 @@ When the game starts, Clover asks GitHub whether this repository has a newer rel
 Clover downloads the jar, checks it against GitHub's checksum and swaps it in after you close the
 game. Nothing about you is sent. Turn it off under General, Updates.
 
-A release needs the tag `v<version>` and the jar `clover-<version>.jar` attached. The repository is
+To release: raise `mod_version` in `gradle.properties`, write `RELEASE_NOTES.md`, then run the Release
+workflow from the Actions tab. By hand, a release needs the tag `v<version>` and the jar
+`clover-<version>.jar` attached. The repository is
 `github_repository` in `gradle.properties`.
 
 ## Adding a feature
