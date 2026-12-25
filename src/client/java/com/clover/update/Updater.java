@@ -14,7 +14,9 @@ import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.metadata.CustomValue;
 import net.fabricmc.loader.api.metadata.ModOrigin;
 import net.fabricmc.loader.api.metadata.version.VersionPredicate;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,7 +38,8 @@ import java.util.zip.ZipFile;
 /**
  * Keeps Clover up to date from its GitHub releases.
  *
- * Asks GitHub for the newest release when the game starts, downloads its jar, and hands over to
+ * Asks GitHub for the newest release when the game starts and every so often while it runs,
+ * downloads its jar, tells the player a restart will install it, and hands over to
  * {@link Swap} when the game closes. Nothing about the player is sent. A download is only used if
  * it matches the checksum GitHub lists, is Clover, is newer, and is for this Minecraft version.
  */
@@ -46,16 +49,20 @@ public final class Updater {
     private static final Logger LOG = LoggerFactory.getLogger("Clover updates");
     private static final int MAX_BYTES = 32 << 20;
     private static final String CLOVER = "clover";
+    /** GitHub allows 60 questions an hour from one address, shared by everyone behind it. */
+    private static final long EVERY_MS = 15 * 60_000;
 
     private static String api = "https://api.github.com", site = "https://github.com";
     private static boolean check = true, install = true;
     private static volatile boolean busy;
     /** Asked for by hand, so the answer is shown even when there is nothing new. */
     private static volatile boolean asked;
-    private static boolean started;
+    private static long nextCheck;
+    /** The last version the player was told is out, so checking again does not repeat it. */
+    private static String told = "";
 
-    /** A message for the player, shown once they are in a world. */
-    private record Note(String title, String detail) { }
+    /** A message for the player, shown once they are in a world with no menu open. {@code chat} may be empty. */
+    private record Note(String title, String detail, String chat) { }
     private static volatile Note note;
 
     private record Download(Path file, String version) { }
@@ -64,7 +71,7 @@ public final class Updater {
     public static Module module() {
         return new Module("clover.updates", "Updates", "Gets new versions of Clover from GitHub.", "General",
                 () -> check, v -> check = v, List.of(
-                new Setting.Toggle("Install by itself", "Swaps in the new version when you close the game. Off only tells you about it.",
+                new Setting.Toggle("Install by itself", "Downloads a new version and swaps it in when you restart. Off only tells you about it.",
                         () -> install, v -> install = v),
                 new Setting.Action("Check for updates", "Looks for a new version now.", "Check", () -> {
                     asked = true;
@@ -78,15 +85,24 @@ public final class Updater {
     }
 
     private static void tick(Minecraft mc) {
-        // On the first tick rather than at launch, when the settings have been read.
-        if (!started) {
-            started = true;
-            if (check) begin();
+        // First on the first tick rather than at launch, when the settings have been read.
+        if (check && System.currentTimeMillis() >= nextCheck) {
+            nextCheck = System.currentTimeMillis() + EVERY_MS;
+            begin();
         }
         Note now = note;
-        if (now == null || mc.player == null) return;
+        if (now == null || mc.player == null || mc.gui.screen() != null) return;
         note = null;
         Toast.big(now.title(), now.detail());
+        if (!now.chat().isEmpty())
+            mc.gui.hud.getChat().addClientSystemMessage(Component.literal("Clover ").withStyle(ChatFormatting.GREEN)
+                    .append(Component.literal(now.chat()).withStyle(ChatFormatting.GRAY)));
+    }
+
+    /** The version a restart will install, or empty when there is none. */
+    public static String waiting() {
+        Download download = ready;
+        return download == null || !install || !check ? "" : download.version();
     }
 
     private static ModContainer clover() {
@@ -118,7 +134,7 @@ public final class Updater {
                 Thread.currentThread().interrupt();
             } catch (Exception e) {
                 LOG.warn("Could not check for updates: {}", e.toString());
-                if (asked) note = new Note("Updates", "Could not check");
+                if (asked) note = new Note("Updates", "Could not check", "");
             } finally {
                 asked = false;
                 busy = false;
@@ -135,23 +151,35 @@ public final class Updater {
             String name = release.get("tag_name").getAsString().replaceFirst("^v", "");
             Version current = clover().getMetadata().getVersion();
             if (Version.parse(name).compareTo(current) <= 0) {
-                if (asked) note = new Note("Clover " + current.getFriendlyString(), "Up to date");
+                if (asked) note = new Note("Clover " + current.getFriendlyString(), "Up to date", "");
                 return;
             }
-            if (ready != null && ready.version().equals(name)) return;
-            Path running = jar();
-            if (!install || running == null) {
-                note = new Note("Clover " + name, "Out now");
+            Note restart = new Note("Clover " + name, "Restart to update", name + " is ready. Restart Minecraft when it suits you to install it.");
+            if (ready != null && ready.version().equals(name)) {
+                if (asked) note = restart;
+                return;
+            }
+            if (!install || jar() == null) {
+                if (asked || !told.equals(name)) note = new Note("Clover " + name, "Out now", name + " is out on GitHub.");
+                told = name;
                 return;
             }
             JsonObject asset = asset(release, "clover-" + name + ".jar");
             String url = asset.get("browser_download_url").getAsString(), digest = asset.get("digest").getAsString();
             if (!url.startsWith(site + "/" + repository + "/releases/download/")) throw new IOException("Unexpected download address");
-            Path file = FabricLoader.getInstance().getConfigDir().resolve("clover").resolve("update").resolve("clover.jar.download");
+            // Under its own name, so a bad download never replaces a good one that is waiting.
+            Path file = FabricLoader.getInstance().getConfigDir().resolve("clover").resolve("update").resolve("clover-" + name + ".download");
             fetch(http, url, digest, file);
-            verify(file, current);
+            try {
+                verify(file, current);
+            } catch (Exception e) {
+                Files.deleteIfExists(file);
+                throw e;
+            }
+            Download before = ready;
             ready = new Download(file, name);
-            note = new Note("Clover " + name, "Installs when you close the game");
+            note = restart;
+            if (before != null) Files.deleteIfExists(before.file());
         }
     }
 

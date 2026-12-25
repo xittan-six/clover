@@ -28,6 +28,9 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.11.0", "Restart to update", List.of(
+                    "Clover looks for new versions while you play",
+                    "It tells you when a restart will install one")),
             new Release("v0.10.0", "Updates", List.of(
                     "Clover updates itself from GitHub when you close the game",
                     "Find it under General")),

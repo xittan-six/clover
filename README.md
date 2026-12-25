@@ -22,9 +22,10 @@ locks are in `config/clover/`, remembered storage pages in `config/clover-storag
 None of it leaves your computer.
 
 ## Updates
-When the game starts, Clover asks GitHub whether this repository has a newer release. If it does,
-Clover downloads the jar, checks it against GitHub's checksum and swaps it in after you close the
-game. Nothing about you is sent. Turn it off under General, Updates.
+When the game starts, and every 15 minutes while it runs, Clover asks GitHub whether this repository
+has a newer release. If it does, Clover downloads the jar, checks it against GitHub's checksum, tells
+you a restart will install it, and swaps it in after you close the game. Nothing about you is sent.
+Turn it off under General, Updates.
 
 To release: raise `mod_version` in `gradle.properties`, write `RELEASE_NOTES.md`, then run the Release
 workflow from the Actions tab. By hand, a release needs the tag `v<version>` and the jar

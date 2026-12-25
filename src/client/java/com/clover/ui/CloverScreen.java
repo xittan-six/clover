@@ -1,5 +1,6 @@
 package com.clover.ui;
 
+import com.clover.update.Updater;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -509,7 +510,9 @@ public class CloverScreen extends Screen {
         int x = panelX(), y = panelY(), w = sidebarW();
         Chrome.mascot(g, x + 12, y + 13);
         Draw.title(g, font, Draw.fitBold(font, brand, w - 60), x + 41, y + 10, Theme.text());
-        Draw.text(g, font, Draw.fit(font, version(), w - 48), x + 41, y + 25, Theme.dim());
+        String update = Updater.waiting();
+        Draw.text(g, font, Draw.fit(font, update.isEmpty() ? version() : "Restart for v" + update, w - 48), x + 41, y + 25,
+                update.isEmpty() ? Theme.dim() : Theme.accent());
 
         g.enableScissor(x + 1, navTop(), x + w - 1, navBottom());
         try {

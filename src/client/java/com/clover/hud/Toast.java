@@ -212,7 +212,7 @@ public final class Toast {
     private static void draw(GuiGraphicsExtractor g, Font font, Entry e, int screenW, int y) {
         float ts = e.big() ? BIG_TEXT : 1f;
         int H = e.height();
-        int w = Math.max(104, PAD + Math.round(Math.max(font.width(e.title()), font.width(e.state())) * ts) + PAD);
+        int w = Math.max(104, PAD + (int) Math.ceil(Math.max(font.width(e.title()), font.width(e.state())) * ts) + PAD);
         w = Math.min(w, screenW - MARGIN * 2);
         String title = Draw.fit(font, e.title(), Math.max(1, (int) ((w - PAD * 2) / ts)));
         String state = Draw.fit(font, e.state(), Math.max(1, (int) ((w - PAD * 2) / ts)));
