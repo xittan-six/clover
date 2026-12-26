@@ -28,6 +28,10 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.14.0", "The customizer", List.of(
+                    "Restyle any item: colours, gradient dyes, glint, trims, skins and painted textures",
+                    "A moving gradient for your name in chat, tab and over your head",
+                    "Other players with Clover see your items and gradient, and you see theirs")),
             new Release("v0.13.0", "Rift helpers", List.of(
                     "Every step says the fastest way to do it, on screen and in chat",
                     "Boxes around the mobs and NPCs a step needs, while you can see them",

@@ -34,6 +34,8 @@ public final class FeatureCatalog {
         c.single("hud.pet", "HUD");
         c.single("hud.cooldowns", "HUD");
         c.single("hud.inventoryPreview", "HUD");
+        c.single("item_customize", "Visual");
+        c.single("visual.nick", "Visual");
         c.single("visual.camera", "Visual");
         c.single("visual.animations", "Visual");
         c.single("visual.noItemReset", "Visual");

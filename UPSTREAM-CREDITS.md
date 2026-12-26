@@ -9,8 +9,12 @@ Bundled component notices for the Lucide and navigation icons remain beside the
 icons in `src/main/resources/assets/clover/textures/gui`. Do not remove those
 notices when redistributing.
 
-Goopendium's skins, dyes and animated heads (FurfSky Reborn, meowdding,
-NotEnoughUpdates) are not included in Clover.
+The customizer's list of SkyBlock head skins (`clover_skins/skyblock_skins.json`) is from
+NotEnoughUpdates-REPO, and its dyes (`clover_skins/skyblock_dyes.json`) and animated heads, which are
+downloaded while you play, are from meowdding-repo (https://github.com/meowdding/meowdding-repo). Both are
+under the MIT License; see `LICENSES/NotEnoughUpdates-REPO-MIT.txt` and `LICENSES/meowdding-repo-MIT.txt`.
+Which skins are variants of each other (`clover_skins/skin_variants.json`) is from the Hypixel SkyBlock
+Wiki. Goopendium's FurfSky Reborn recolours are not included.
 
 The Figtree and Outfit fonts are under the SIL Open Font License 1.1; see
 `LICENSES/Figtree-OFL.txt` and `LICENSES/Outfit-OFL.txt`. The clover artwork and

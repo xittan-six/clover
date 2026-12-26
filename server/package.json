@@ -1,0 +1,20 @@
+{
+  "name": "clover-looks",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lets Clover players see each other's custom items and name colours.",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "DB": { "description": "Where players' looks are kept. Leave it as it is." }
+    }
+  }
+}

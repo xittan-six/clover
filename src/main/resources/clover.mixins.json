@@ -24,7 +24,20 @@
 		"SlotLockMixin",
 		"SlotLockPlayerMixin",
 		"StorageViewMixin",
-		"SwingSpeedMixin"
+		"SwingSpeedMixin",
+		"BlockSwapMixin",
+		"EquipmentCustomizeMixin",
+		"FlowDrawMixin",
+		"FlowSubmitMixin",
+		"GlintDrawMixin",
+		"GlintStateMixin",
+		"GlintSubmitMixin",
+		"HumanoidHeadMixin",
+		"ItemCustomizeMixin",
+		"ItemNameMixin",
+		"NickFontMixin",
+		"SelfNametagMixin",
+		"WornHeadMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

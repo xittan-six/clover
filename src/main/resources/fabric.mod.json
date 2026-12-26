@@ -25,7 +25,8 @@
     ]
   },
   "custom": {
-    "clover:repository": "${repository}"
+    "clover:repository": "${repository}",
+    "clover:share_server": "${share_server}"
   },
   "depends": {
     "fabricloader": ">=0.20.1",

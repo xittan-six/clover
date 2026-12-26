@@ -125,6 +125,8 @@ public class CloverClient implements ClientModInitializer {
             registry.add(Etherwarp.module());
             registry.add(EnderNodeGlow.module());
             registry.add(WindowOpacity.module());
+            registry.add(com.clover.custom.Customize.module());
+            registry.add(com.clover.custom.Nick.module());
             registry.add(CommandBinds.module());
             registry.add(com.clover.update.Updater.module());
             registry.add(RarityOutline.module());
@@ -173,6 +175,7 @@ public class CloverClient implements ClientModInitializer {
         com.clover.events.BeachBallHelper.init();
         WindowOpacity.init();
         RarityOutline.init();
+        com.clover.custom.Customize.init();
         com.clover.ui.KeyProfiles.init();
         com.clover.ui.Calculator.init();
         StoragePreview.init();
@@ -207,7 +210,8 @@ public class CloverClient implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> Config.save(registry()));
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             // The game only hears letters while one of its own text boxes has focus. These draw their own.
-            if (menu(screen) || screen instanceof HudPlacementScreen || screen instanceof com.clover.ui.SlotScreen)
+            if (menu(screen) || screen instanceof HudPlacementScreen || screen instanceof com.clover.ui.SlotScreen
+                    || screen instanceof com.clover.custom.CustomizeScreen)
                 client.onTextInputFocusChange(screen, true);
             if (menu(screen) || screen instanceof HudPlacementScreen)
                 ScreenEvents.remove(screen).register(s -> Config.save(registry()));

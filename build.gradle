@@ -29,8 +29,10 @@ dependencies {
 processResources {
     inputs.property "version", project.version
     inputs.property "repository", project.github_repository
+    inputs.property "share_server", project.share_server
     filesMatching("fabric.mod.json") {
-        expand "version": project.version, "repository": project.github_repository
+        expand "version": project.version, "repository": project.github_repository,
+                "share_server": project.share_server
     }
 }
 

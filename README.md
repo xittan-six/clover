@@ -2,7 +2,7 @@
 
 A Hypixel Skyblock client mod for Minecraft 26.3 on Fabric, built from Goopendium. It shows
 information and changes how things look: mining, pet and armor readouts, ability
-cooldowns, storage previews, Ender Node glow, a guide through the whole Rift, alerts and visual options. It has no gameplay
+cooldowns, storage previews, Ender Node glow, a guide through the whole Rift, an item customizer, alerts and visual options. It has no gameplay
 automation, shows no mobs, players or items through walls and has nothing tied to dragsim.co.
 
 What Hypixel writes in chat, menus and the tab list was taken from public sources, so a
@@ -20,7 +20,18 @@ Settings are kept in `config/clover.properties`. The Profile page counts play ti
 day Clover is installed, in `config/clover-stats.properties`. Slot
 locks are in `config/clover/`, remembered storage pages in `config/clover-storage-<profile>.nbt`.
 Rift guide progress is in
-`config/clover-rift-<profile>.json`. None of it leaves your computer.
+`config/clover-rift-<profile>.json`. Your customized items, dyes and name colours are in
+`config/clover/`. None of it leaves your computer, apart from the looks described below.
+
+## The customizer
+Hold an item and type `/customize`, or set the Customize item key in Controls and press it over any slot.
+It restyles armor, weapons, heads, block textures and the colours of your name, on your screen.
+
+Other players with Clover can see your items and name colours, and you see theirs. For that Clover sends
+your looks to its own server (the `server` folder), signed with the key Mojang gives your game, and asks
+the server about the players near you by their account id. The names you type for items and for yourself,
+and your block swaps, are never sent. Two switches under Visual, Item Customizer turn sending and seeing
+off. Turning sending off also removes your looks from the server.
 
 ## Updates
 When the game starts, and every 15 minutes while it runs, Clover asks GitHub whether this repository
