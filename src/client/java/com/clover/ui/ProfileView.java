@@ -28,6 +28,10 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.13.0", "Rift helpers", List.of(
+                    "Every step says the fastest way to do it, on screen and in chat",
+                    "Boxes around the mobs and NPCs a step needs, while you can see them",
+                    "A page for all 52 Enigma Souls, with every move for each")),
             new Release("v0.12.0", "The Rift", List.of(
                     "A step by step guide through the whole Rift, in its own tab",
                     "A line on the ground leads to every step",

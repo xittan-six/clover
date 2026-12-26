@@ -17,6 +17,10 @@ public final class RiftPage {
     private static final int GAP = 6, PAD = 11, BUTTON_H = 18, CHAPTER_H = 34, ROW = 17, BOX = 9;
     private static final String[] BUTTONS = {"Done", "Skip", "Back", "Settings"};
 
+    private static final String[] TABS = {"The route", "Enigma Souls"};
+    private static final int TAB_H = 20;
+    private static boolean onSouls;
+    private final RiftSouls souls = new RiftSouls();
     private final Map<Object, Anim> anims = new HashMap<>();
     /** Which chapter is open, "" for none; null follows the step you are on. */
     private String open;
@@ -33,7 +37,8 @@ public final class RiftPage {
     }
 
     public int height(Font font, int w) {
-        int h = hero(null, font, 0, 0, w) + GAP;
+        if (onSouls) return TAB_H + GAP + souls.height(font, w);
+        int h = TAB_H + GAP + hero(null, font, 0, 0, w) + GAP;
         for (RiftStep.Chapter c : RiftGuide.chapters()) h += CHAPTER_H + GAP + (opened(c) ? rows(c).size() * ROW + 8 : 0);
         return h + 10;
     }
@@ -41,6 +46,16 @@ public final class RiftPage {
     // ── drawing ───────────────────────────────────────────────────────────────
 
     public void draw(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my, int top, int bottom, Chrome.Tip tip) {
+        for (int i = 0; i < TABS.length; i++) {
+            Anim hover = anim(TABS[i]);
+            hover.to(Chrome.contains(tabX(x, w, i), y, tabW(w), TAB_H, mx, my) ? 1 : 0, Theme.EASE_FAST);
+            Chrome.button(g, font, hover, tabX(x, w, i), y, tabW(w), TAB_H, TABS[i], onSouls == (i == 1));
+        }
+        y += TAB_H + GAP;
+        if (onSouls) {
+            souls.draw(g, font, x, y, w, mx, my, top, bottom);
+            return;
+        }
         int h = hero(null, font, x, y, w);
         Chrome.card(g, x, y, w, h, 0);
         Draw.gradient(g, x, y, w, h, Theme.RADIUS, Draw.alpha(Theme.accent(), .18f), Draw.alpha(Theme.accent(), 0f), false);
@@ -63,6 +78,9 @@ public final class RiftPage {
             y += ch + GAP;
         }
     }
+
+    private static int tabW(int w) { return (w - GAP) / 2; }
+    private static int tabX(int x, int w, int i) { return x + i * (tabW(w) + GAP); }
 
     private static int buttonW(int w) { return Math.min(92, (w - PAD * 2 - GAP * 3) / 4); }
     private static int buttonX(int x, int w, int i) { return x + PAD + i * (buttonW(w) + GAP); }
@@ -113,6 +131,13 @@ public final class RiftPage {
                 y += 11;
             }
         }
+        if (s != null) {
+            y += 2;
+            for (String l : Draw.wrap(font, "Fastest: " + s.fast(), room, 4)) {
+                if (g != null) Draw.text(g, font, l, left, y, Theme.pos());
+                y += 11;
+            }
+        }
         return y + 7 + BUTTON_H + PAD - top;
     }
 
@@ -158,13 +183,22 @@ public final class RiftPage {
         int tw = tag.isEmpty() ? 0 : font.width(tag) + 8;
         Draw.text(g, font, Draw.fit(font, s.title(), w - 48 - tw), x + 29, y + 5, now ? Theme.accent() : done ? Theme.dim() : Theme.text());
         if (tw > 0) Draw.textRight(g, font, tag, x + w - 14, y + 5, now || over ? Theme.accent() : Theme.dim());
-        if (over) tip.offer(s.id() + box, box ? done ? "Untick this step" : "Tick this step off" : String.join(" ", s.lines()));
+        if (over) tip.offer(s.id() + box, box ? done ? "Untick this step" : "Tick this step off" : String.join(" ", s.lines()) + " Fastest: " + s.fast());
     }
 
     // ── clicking ──────────────────────────────────────────────────────────────
 
     /** True when the settings were asked for. */
     public boolean click(Font font, int x, int y, int w, int mx, int my) {
+        for (int i = 0; i < TABS.length; i++) if (Chrome.contains(tabX(x, w, i), y, tabW(w), TAB_H, mx, my)) {
+            onSouls = i == 1;
+            return false;
+        }
+        y += TAB_H + GAP;
+        if (onSouls) {
+            souls.click(font, x, y, w, mx, my);
+            return false;
+        }
         int h = hero(null, font, x, y, w), by = y + h - PAD - BUTTON_H;
         for (int i = 0; i < BUTTONS.length; i++) if (Chrome.contains(buttonX(x, w, i), by, buttonW(w), BUTTON_H, mx, my)) {
             switch (i) {

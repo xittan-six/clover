@@ -19,6 +19,8 @@ final class RiftHud {
     private RiftHud() { }
 
     private static final int W = 196, PAD = 7, ROW = 10;
+    private static final String SMALL = "Small", FULL = "Full";
+    private static String size = SMALL;
     private static boolean shown = true, tips = true, next = true;
     /** The step last drawn and when it came up, for its entrance. */
     private static RiftStep last;
@@ -28,7 +30,8 @@ final class RiftHud {
         return List.of(
                 new Setting.Section("Readout"),
                 new Setting.Toggle("Show the step", "A card with what to do now.", () -> shown, v -> shown = v),
-                new Setting.Toggle("Tips", "A hint under the steps that have one.", () -> tips, v -> tips = v),
+                new Setting.Choice("Card size", "Small has the goal and the fastest way. Full has every line.", List.of(SMALL, FULL), () -> size, v -> size = v),
+                new Setting.Toggle("Tips", "A hint under the steps that have one, on the full card.", () -> tips, v -> tips = v),
                 new Setting.Toggle("Next step", "What comes after this one.", () -> next, v -> next = v),
                 Hud.position());
     }
@@ -79,7 +82,8 @@ final class RiftHud {
             y += ROW + 1;
         }
         y += 2;
-        for (String line : s.lines()) {
+        boolean full = size.equals(FULL);
+        if (full) for (String line : s.lines()) {
             for (String l : Draw.wrap(font, line, room, 6)) {
                 if (g != null) Draw.text(g, font, l, left, y, Draw.lerp(grey, Theme.text(), .5f));
                 y += ROW;
@@ -102,7 +106,16 @@ final class RiftHud {
             }
             y += 1;
         }
-        if (tips && !s.tip().isEmpty()) {
+        for (String l : Draw.wrap(font, full ? "Fastest: " + s.fast() : s.lines().getFirst(), room, full ? 4 : 2)) {
+            if (g != null) Draw.text(g, font, l, left, y, full ? Theme.pos() : Draw.lerp(grey, Theme.text(), .5f));
+            y += ROW;
+        }
+        if (!full) for (String l : Draw.wrap(font, "Fastest: " + s.fast(), room, 3)) {
+            if (g != null) Draw.text(g, font, l, left, y + 1, Theme.pos());
+            y += ROW;
+        }
+        y += 3;
+        if (full && tips && !s.tip().isEmpty()) {
             y += 1;
             for (String l : Draw.wrap(font, s.tip(), room, 4)) {
                 if (g != null) Draw.text(g, font, l, left, y, Theme.obs());
@@ -117,6 +130,16 @@ final class RiftHud {
                 y += ROW;
             }
             y += 2;
+        }
+        List<RiftMobs.Seen> seen = RiftMobs.seen();
+        if (!seen.isEmpty()) {
+            String near = Math.round(Math.sqrt(seen.getFirst().body().distanceToSqr(Minecraft.getInstance().player))) + "m";
+            String who = seen.getFirst().name() + (seen.size() > 1 ? " and " + (seen.size() - 1) + " more in view" : " in view");
+            if (g != null) {
+                Draw.text(g, font, Draw.fit(font, who, room - font.width(near) - 8), left, y, Theme.crown());
+                Draw.textRight(g, font, near, right, y, Theme.text());
+            }
+            y += ROW + 1;
         }
         double far = RiftTrail.distance();
         if (RiftTrail.warp()) {

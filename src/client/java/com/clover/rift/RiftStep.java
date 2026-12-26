@@ -21,11 +21,14 @@ import java.util.Map;
  * {@code by} is how Clover can tell it was done; a step with only "manual" waits for you to say so.
  *
  * @param own   the item each place in {@code at} is for, when that is how they are ticked off
+ * @param fast  the quickest way to do it
+ * @param mobs  who to look out for besides the names in {@code at}
+ * @param how   every move in full, for the Enigma Souls
  * @param tasks its names in Hypixel's own Rift Guide menu, "name" or "name@area" where two share one
  */
 record RiftStep(String id, String title, Chapter chapter, List<String> lines, List<Place> at, boolean ordered, boolean optional,
                 boolean outside, List<Need> need, String make, int count, List<String> own, String tip, String course,
-                List<String> by, List<String> tasks) {
+                List<String> by, List<String> tasks, String fast, List<String> mobs, boolean soul, List<String> how) {
 
     record Place(Vec3 pos, String label) { }
     record Need(String item, int count) { }
@@ -82,7 +85,14 @@ record RiftStep(String id, String title, Chapter chapter, List<String> lines, Li
         return new RiftStep(o.get("id").getAsString(), o.get("title").getAsString(), chapter, strings(o, "do"), List.copyOf(at),
                 flag(o, "order"), flag(o, "side"), flag(o, "outside"), List.copyOf(need), text(o, "make"),
                 o.has("count") ? o.get("count").getAsInt() : 1, strings(o, "own"), text(o, "tip"), text(o, "course"),
-                strings(o, "by"), strings(o, "tasks"));
+                strings(o, "by"), strings(o, "tasks"), text(o, "fast"), strings(o, "mobs"), flag(o, "soul"), strings(o, "how"));
+    }
+
+    /** The skins worn as heads by what has no name over it, and whose they are. */
+    static Map<String, String> heads() {
+        Map<String, String> out = new HashMap<>();
+        read("heads.json").getAsJsonObject().entrySet().forEach(e -> e.getValue().getAsJsonArray().forEach(skin -> out.put(skin.getAsString(), e.getKey())));
+        return out;
     }
 
     static Map<String, List<Vec3>> courses() {

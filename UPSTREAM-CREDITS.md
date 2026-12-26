@@ -18,7 +18,7 @@ the menu sounds were made for this project; `tools/make_sounds.py` makes the sou
 
 The Rift guide's walking paths (`rift/paths.txt`) and courses (`rift/courses.json`) are made from
 SkyHanni-REPO (https://github.com/hannibal002/SkyHanni-REPO), and the names of the tasks in Hypixel's
-Rift Guide menu were checked against NotEnoughUpdates-REPO
+Rift Guide menu and the mobs' head skins (`rift/heads.json`) were checked against NotEnoughUpdates-REPO
 (https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO). Both are under the MIT License; see
 `LICENSES/SkyHanni-REPO-MIT.txt` and `LICENSES/NotEnoughUpdates-REPO-MIT.txt`. The guide's steps were
 written for Clover, with facts from the Hypixel SkyBlock Wiki.

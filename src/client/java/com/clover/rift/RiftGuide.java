@@ -16,10 +16,12 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
@@ -79,7 +81,7 @@ public final class RiftGuide {
     private static Map<String, List<Vec3>> courses;
 
     static boolean enabled = true;
-    private static boolean souls = true, news = true;
+    private static boolean souls = true, news = true, say = true;
 
     // ── what is saved, one file a SkyBlock profile ────────────────────────────
 
@@ -105,6 +107,9 @@ public final class RiftGuide {
     private static final Map<String, Integer> carried = new HashMap<>();
     private static final Set<Vec3> pressed = new HashSet<>();
     private static List<Vec3> targets = List.of();
+    /** The step last put in chat, and since when the present one has been up. */
+    private static RiftStep told;
+    private static int toldIn;
     private static Object menu;
     private static int menuRead;
 
@@ -112,8 +117,10 @@ public final class RiftGuide {
         List<Setting> settings = new ArrayList<>(List.of(
                 new Setting.Action("Open the guide", "Every step, and what you have done.", "Open", RiftGuide::openPage),
                 new Setting.Toggle("Optional souls", "Include the Enigma Souls that need a detour.", () -> souls, v -> { souls = v; choose(); }),
-                new Setting.Toggle("Progress messages", "Say so when a step or a chapter is done.", () -> news, v -> news = v)));
+                new Setting.Toggle("Progress messages", "Say so when a step or a chapter is done.", () -> news, v -> news = v),
+                new Setting.Toggle("Tell me in chat", "Each new step with the fastest way to do it. Only you see it.", () -> say, v -> say = v)));
         settings.addAll(RiftTrail.settings());
+        settings.addAll(RiftMobs.settings());
         settings.addAll(RiftHud.settings());
         settings.addAll(List.of(
                 new Setting.Section("Steps", "For the steps Clover cannot see you finish."),
@@ -134,6 +141,7 @@ public final class RiftGuide {
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> save());
         RiftTrail.init();
+        RiftMobs.init();
         RiftHud.init();
     }
 
@@ -218,6 +226,23 @@ public final class RiftGuide {
     static List<Vec3> targets() { return targets; }
 
     static Set<Vec3> pressed() { return pressed; }
+
+    static List<RiftStep> souls() { return steps().stream().filter(RiftStep::soul).toList(); }
+
+    /** The nearest soul not found yet, in the chapters you have got to. */
+    static RiftStep nearestSoul() {
+        Minecraft mc = Minecraft.getInstance();
+        int reached = current() == null ? chapters().size() : current.chapter().number();
+        for (RiftStep s : steps) if (done(s)) reached = Math.max(reached, s.chapter().number());
+        RiftStep best = null;
+        double near = Double.MAX_VALUE;
+        for (RiftStep s : souls()) {
+            if (done(s) || s.chapter().number() > reached) continue;
+            double d = mc.player == null || !here() ? s.chapter().number() : s.at().getFirst().pos().distanceTo(mc.player.position());
+            if (d < near) { near = d; best = s; }
+        }
+        return best;
+    }
 
     // ── moving through it ─────────────────────────────────────────────────────
 
@@ -342,6 +367,7 @@ public final class RiftGuide {
             if (dirty) save();
             return;
         }
+        tell(mc);
         count(mc);
         readMenu(mc);
         for (RiftStep s : steps) if (!done(s) && s.has("make") && made(s)) complete(s, false);
@@ -392,6 +418,19 @@ public final class RiftGuide {
             return talkedAt > 0 && most >= need.count() && now <= most - need.count();
         }
         return false;
+    }
+
+    /** Waits a moment, so ticking several off in a row does not fill the chat. */
+    private static void tell(Minecraft mc) {
+        if (current != told) {
+            told = current;
+            toldIn = 4;
+        } else if (toldIn > 0 && --toldIn == 0 && say && current != null) {
+            mc.gui.hud.getChat().addClientSystemMessage(Component.literal("Clover ").withColor(Theme.accent() & 0xFFFFFF)
+                    .append(Component.literal(current.title() + ". ").withStyle(ChatFormatting.WHITE))
+                    .append(Component.literal(current.lines().getFirst()).withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal(" Fastest: " + current.fast()).withStyle(ChatFormatting.AQUA)));
+        }
     }
 
     private static void visit(Minecraft mc, RiftStep s) {
