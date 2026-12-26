@@ -94,6 +94,7 @@ final class MenuIcons {
             case "Profile" -> USER;
             case "Mining" -> 5;
             case "The End" -> EYE;
+            case "Rift" -> MOVE;
             case "Year of the Seal" -> CALENDAR;
             case "Storage", "Inventory" -> 6;
             case "Chat", "Chat & Alerts" -> 7;

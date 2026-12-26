@@ -58,6 +58,7 @@ public final class FeatureCatalog {
         c.single("hud.powder", "Mining");
         c.single("hud.forge", "Mining");
         c.single("visual.enderNodes", "The End");
+        c.single("rift.guide", "Rift");
         c.single("events.beachBall", "Year of the Seal");
         c.finish(List.of("hud.stats", "visual.gifs", "hud.cooldowns", "alerts", "storage.preview"));
     }

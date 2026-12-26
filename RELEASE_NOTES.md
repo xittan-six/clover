@@ -1,6 +1,9 @@
 For Minecraft 26.3 with Fabric Loader 0.20.1+ and Fabric API 0.170.0+.
 
-- Etherwarp Outline now recognises Hypixel's Aspect of the Void and Aspect of the End, tuned or not
-- It also works with the Etherwarp Conduit, without sneaking
+- New Rift tab: a guide through the whole Rift, step by step, from the first portal to closing the Breach
+- A line on the ground and a marker lead to each step
+- A readout shows what to do, what you still need and how far it is
+- Steps tick themselves off as you play. For the few Clover cannot see, press Done
+- Open the Rift Guide in the SkyBlock menu and Clover catches up with what you already did
 
-With 0.10.0 or newer this installs itself. Otherwise put `clover-0.11.1.jar` in your mods folder and take out any older Clover jar.
+With 0.10.0 or newer this installs itself. Otherwise put `clover-0.12.0.jar` in your mods folder and take out any older Clover jar.

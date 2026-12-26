@@ -28,6 +28,10 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.12.0", "The Rift", List.of(
+                    "A step by step guide through the whole Rift, in its own tab",
+                    "A line on the ground leads to every step",
+                    "Steps tick themselves off as you play")),
             new Release("v0.11.1", "Etherwarp", List.of(
                     "Etherwarp Outline shows on Hypixel's Aspect of the Void and Aspect of the End",
                     "It also works with the Etherwarp Conduit, without sneaking")),

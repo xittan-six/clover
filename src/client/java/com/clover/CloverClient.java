@@ -143,6 +143,7 @@ public class CloverClient implements ClientModInitializer {
             registry.add(MiningHud.commissions());
             registry.add(MiningHud.powder());
             registry.add(MiningHud.forge());
+            registry.add(com.clover.rift.RiftGuide.module());
             FeatureCatalog.publicLayout(registry);
             Config.load(registry);
             SlotLock.load();
@@ -184,6 +185,7 @@ public class CloverClient implements ClientModInitializer {
         com.clover.storage.StorageView.init();
         SnapshotStore.init();
         MiningHud.init();
+        com.clover.rift.RiftGuide.init();
         com.clover.update.Updater.init();
         HudElementRegistry.addLast(id("alert"), (g, delta) -> Alert.draw(g));
         // Last, so a toast sits over every readout including the popup above.

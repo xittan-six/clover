@@ -2,7 +2,7 @@
 
 A Hypixel Skyblock client mod for Minecraft 26.3 on Fabric, built from Goopendium. It shows
 information and changes how things look: mining, pet and armor readouts, ability
-cooldowns, storage previews, Ender Node glow, alerts and visual options. It has no gameplay
+cooldowns, storage previews, Ender Node glow, a guide through the whole Rift, alerts and visual options. It has no gameplay
 automation, shows no mobs, players or items through walls and has nothing tied to dragsim.co.
 
 What Hypixel writes in chat, menus and the tab list was taken from public sources, so a
@@ -19,7 +19,8 @@ Minecraft 26.3, Fabric Loader 0.20.1+, Fabric API 0.170.0+ and Java 25.
 Settings are kept in `config/clover.properties`. The Profile page counts play time from the
 day Clover is installed, in `config/clover-stats.properties`. Slot
 locks are in `config/clover/`, remembered storage pages in `config/clover-storage-<profile>.nbt`.
-None of it leaves your computer.
+Rift guide progress is in
+`config/clover-rift-<profile>.json`. None of it leaves your computer.
 
 ## Updates
 When the game starts, and every 15 minutes while it runs, Clover asks GitHub whether this repository

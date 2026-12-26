@@ -34,7 +34,7 @@ import java.util.Objects;
 public class CloverScreen extends Screen {
     /** In place of the one every Screen is given. */
     private final Font font = CloverFont.get();
-    private static final String PROFILE = "@profile", APPEARANCE = "@appearance", KEYBINDS = "@keybinds";
+    private static final String PROFILE = "@profile", APPEARANCE = "@appearance", KEYBINDS = "@keybinds", RIFT = "Rift";
 
     /** Where you are: a list or a named page, and the feature whose settings are open over it, if any. */
     private static String category = PROFILE, openId;
@@ -52,6 +52,14 @@ public class CloverScreen extends Screen {
         scroll = listScroll = 0;
     }
 
+    /** Open the menu on one of its categories. */
+    public static void show(String name) {
+        home();
+        category = name;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        mc.gui.setScreen(new CloverScreen("Clover", com.clover.CloverClient.registry()));
+    }
+
     private final ModuleRegistry registry;
     private final String brand;
     private String binding;
@@ -61,6 +69,7 @@ public class CloverScreen extends Screen {
     private SettingsScreen editor;
     private Module editingModule;
     private final ProfileView profile;
+    private final com.clover.rift.RiftPage rift = new com.clover.rift.RiftPage();
     /** Where the page is drawn; chases the static {@link #scroll}, which is where it is going. */
     private float shownScroll;
     private final Anim scrollAnim = new Anim();
@@ -138,7 +147,8 @@ public class CloverScreen extends Screen {
         super.tick();
         if (transition.done()) { finishClose(); return; }
         // Choosing Dropdown on the Appearance page swaps the menu straight away.
-        if (Theme.dropdown() && minecraft != null) {
+        // The Rift guide has no column of its own there, so it keeps its page.
+        if (Theme.dropdown() && !onRift() && minecraft != null) {
             minecraft.gui.setScreen(new DropdownScreen(registry));
             return;
         }
@@ -217,6 +227,7 @@ public class CloverScreen extends Screen {
 
     private boolean onKeybinds() { return openId == null && KEYBINDS.equals(category); }
     private boolean onProfile() { return openId == null && query.isBlank() && PROFILE.equals(category); }
+    private boolean onRift() { return openId == null && query.isBlank() && RIFT.equals(category); }
     private boolean onAppearance() { return openId == null && query.isBlank() && APPEARANCE.equals(category); }
 
     /** The feature whose page is open, or null on a list or a named page. */
@@ -307,7 +318,7 @@ public class CloverScreen extends Screen {
     private void results() {
         // The header search is global; keeping a hidden category filter made real features appear missing.
         // Keybinds keeps its own page while searching: the box filters the keys on it.
-        Map<String, List<Module>> next = openId != null || onKeybinds() || onProfile() || onAppearance() ? Map.of()
+        Map<String, List<Module>> next = openId != null || onKeybinds() || onProfile() || onRift() || onAppearance() ? Map.of()
                 : !query.isBlank() ? registry.grouped(null, query)
                 : ModuleRegistry.FAVORITES.equals(category) ? registry.favorites() : registry.grouped(category, "");
         if (groups == next) return;
@@ -419,6 +430,7 @@ public class CloverScreen extends Screen {
         int x = innerX(), w = innerW(), top = pageY();
         galleryY = top;
         if (onProfile()) return ProfileView.height(w) + 18;
+        if (onRift()) return rift.height(font, w);
         if (editor != null) {
             int by = editorY(), full = editor.embeddedHeight(w + 12, query);
             if (bind) {
@@ -610,6 +622,7 @@ public class CloverScreen extends Screen {
         if (onKeybinds()) return KeybindEditor.boundCount(binds()) + " set";
         if (onAppearance()) return "Theme and motion";
         if (onProfile()) return "Your overview";
+        if (onRift()) return "Start to finish";
         if (!query.isBlank()) return resultCount + (resultCount == 1 ? " result" : " results");
         return resultCount + (resultCount == 1 ? " feature" : " features");
     }
@@ -653,6 +666,7 @@ public class CloverScreen extends Screen {
         boolean live = my >= top && my < bottom && binding == null;
         try {
             if (onProfile()) profile.draw(g, font, innerX(), pageY(), innerW(), live ? mx : -10_000, live ? my : -10_000, tip);
+            if (onRift()) rift.draw(g, font, innerX(), pageY(), innerW(), live ? mx : -10_000, live ? my : -10_000, top, bottom, tip);
             if (onAppearance()) drawGallery(g, mx, my);
             if (openId != null && editingModule != null) drawHero(g, editingModule, live ? mx : -10_000, live ? my : -10_000);
             if (editor != null) {
@@ -672,7 +686,7 @@ public class CloverScreen extends Screen {
                 g.nextStratum();
                 drawCard(g, placed, live, mx, my);
             }
-            if (cards.isEmpty() && editor == null && openId == null && !onProfile()) drawEmpty(g);
+            if (cards.isEmpty() && editor == null && openId == null && !onProfile() && !onRift()) drawEmpty(g);
         } finally {
             pose.popMatrix();
             Draw.opacity(old);
@@ -1032,6 +1046,11 @@ public class CloverScreen extends Screen {
                 case HUD -> com.clover.hud.HudPlacementScreen.open();
                 case NONE -> { }
             }
+            return true;
+        }
+        if (onRift()) {
+            if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && rift.click(font, innerX(), pageY(), innerW(), mx, my))
+                registry.grouped(RIFT, "").values().stream().flatMap(List::stream).findFirst().ifPresent(this::open);
             return true;
         }
         if (clickHero(event, mx, my)) return true;

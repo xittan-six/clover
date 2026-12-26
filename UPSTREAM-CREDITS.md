@@ -15,3 +15,10 @@ NotEnoughUpdates) are not included in Clover.
 The Figtree and Outfit fonts are under the SIL Open Font License 1.1; see
 `LICENSES/Figtree-OFL.txt` and `LICENSES/Outfit-OFL.txt`. The clover artwork and
 the menu sounds were made for this project; `tools/make_sounds.py` makes the sounds.
+
+The Rift guide's walking paths (`rift/paths.txt`) and courses (`rift/courses.json`) are made from
+SkyHanni-REPO (https://github.com/hannibal002/SkyHanni-REPO), and the names of the tasks in Hypixel's
+Rift Guide menu were checked against NotEnoughUpdates-REPO
+(https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO). Both are under the MIT License; see
+`LICENSES/SkyHanni-REPO-MIT.txt` and `LICENSES/NotEnoughUpdates-REPO-MIT.txt`. The guide's steps were
+written for Clover, with facts from the Hypixel SkyBlock Wiki.
