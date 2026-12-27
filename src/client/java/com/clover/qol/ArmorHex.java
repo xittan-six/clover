@@ -2,9 +2,11 @@ package com.clover.qol;
 
 import com.clover.ui.Module;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.fabricmc.fabric.api.event.Event;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
@@ -23,6 +25,7 @@ public final class ArmorHex {
 
     /** How Hypixel notes it in the item's own data: "58:252:249". */
     private static final Pattern NOTED = Pattern.compile("^(\\d{1,3}):(\\d{1,3}):(\\d{1,3})$");
+    private static final Identifier LAST = Identifier.fromNamespaceAndPath("clover", "last");
     private static boolean enabled = true;
 
     public static Module module() {
@@ -31,8 +34,12 @@ public final class ArmorHex {
     }
 
     public static void init() {
-        ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
+        // After every other mod, so a hex line that is already there can be seen.
+        ItemTooltipCallback.EVENT.addPhaseOrdering(Event.DEFAULT_PHASE, LAST);
+        ItemTooltipCallback.EVENT.register(LAST, (stack, context, flag, lines) -> {
             if (!enabled || lines.isEmpty()) return;
+            // Seymour Analyzer writes its own.
+            for (Component line : lines) if (line.getString().startsWith("Hex: #")) return;
             int colour = colour(stack);
             // The code itself stays grey: a dark one in its own colour could not be read.
             if (colour >= 0) lines.add(1, Component.literal("■ ").withColor(colour)
