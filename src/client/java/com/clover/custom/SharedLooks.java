@@ -23,9 +23,9 @@ import java.util.UUID;
 /**
  * What a look is when it travels, and the looks of the players around you.
  *
- * Only how things are drawn is ever sent: colours, trims, a skin's texture code, a repaint.
- * The names you type for items and for yourself are not, so nobody can put words on another
- * player's screen or pass as someone else.
+ * Only how things are drawn is sent: colours, trims, a skin's texture code, a repaint, and
+ * your nickname unless you turned that off. The names you type for items are not. A nickname
+ * that is the name of someone around you is not shown, so nobody can pass as them that way.
  *
  * Everything that arrives was written by a stranger. A look is rebuilt field by field from
  * values that are checked here, and anything unexpected is left out rather than drawn.

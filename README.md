@@ -29,9 +29,15 @@ It restyles armor, weapons, heads, block textures and the colours of your name, 
 
 Other players with Clover can see your items and name colours, and you see theirs. For that Clover sends
 your looks to its own server (the `server` folder), signed with the key Mojang gives your game, and asks
-the server about the players near you by their account id. The names you type for items and for yourself,
-and your block swaps, are never sent. Two switches under Visual, Item Customizer turn sending and seeing
-off. Turning sending off also removes your looks from the server.
+the server about the players near you by their account id. Your nickname is
+sent too, unless you turn that off under Visual, Name Colours, where you can also hide other players'
+nicknames. The names you type for items and your block swaps are never sent. Two switches under Visual,
+Item Customizer turn all sending and seeing off. Turning sending off also removes your looks from the server.
+
+## Hypixel Pack Off
+A switch under Visual that hides Hypixel's own texture pack. The pack still loads, underneath the game's
+textures and your own packs, and items get back the look they had before it. Items that came out after the
+pack never had another look, so those keep it.
 
 ## Updates
 When the game starts, and every 15 minutes while it runs, Clover asks GitHub whether this repository

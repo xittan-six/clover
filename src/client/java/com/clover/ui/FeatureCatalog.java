@@ -42,6 +42,7 @@ public final class FeatureCatalog {
         c.single("visual.fullbright", "Visual");
         c.single("visual.noFog", "Visual");
         c.single("visual.explosionParticles", "Visual");
+        c.single("visual.hypixelPack", "Visual");
         c.single("qol.damage", "Visual");
         c.single("visual.etherwarp", "Visual");
         c.single("inventory.style", "Inventory");

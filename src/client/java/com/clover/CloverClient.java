@@ -119,6 +119,7 @@ public class CloverClient implements ClientModInitializer {
             registry.add(Fullbright.module());
             registry.add(NoFog.module());
             registry.add(ExplosionParticles.module());
+            registry.add(com.clover.custom.HypixelPack.module());
             registry.add(Animations.module());
             registry.add(NoItemReset.module());
             registry.add(CameraTweaks.module());

@@ -21,7 +21,7 @@ import java.util.WeakHashMap;
 /**
  * Names in colour: yours wherever the game draws it - chat, tab, nametags, the scoreboard,
  * this mod's own screens - and those of other Clover players around you (see SharedLooks).
- * Yours can also read as a nickname, which only you see.
+ * A name can also read as a nickname. Other Clover players see yours unless you turn that off.
  *
  * It works at the font (hooks.NickFontMixin) rather than in chat, tab and nametags one by
  * one, because every one of those, and every screen we have not thought of, ends in the
@@ -63,10 +63,21 @@ public final class Nick {
     public static Module module() {
         load();
         return new Module("visual.nick", "Name Colours",
-                "Put your own colours or a moving gradient on your name, or show a nickname to yourself.", "Visual",
-                () -> on, v -> { on(v); save(); },
-                List.of(new Setting.Action("Name and colours", "Opens the editor.", "Edit",
-                        () -> CustomizeScreen.openName(Minecraft.getInstance().gui.screen()))));
+                "Put your own colours or a moving gradient on your name, or a nickname in its place.", "Visual",
+                () -> on, v -> { on(v); save(); }, settings());
+    }
+
+    private static List<Setting> settings() {
+        List<Setting> out = new ArrayList<>();
+        out.add(new Setting.Action("Name and colours", "Opens the editor.", "Edit",
+                () -> CustomizeScreen.openName(Minecraft.getInstance().gui.screen())));
+        if (!Share.server.isEmpty()) {
+            out.add(new Setting.Toggle("Show others your nickname", "Players with Clover read your nickname in place of your name.",
+                    Share::sendingNick, Share::sendingNick));
+            out.add(new Setting.Toggle("See other players' nicknames", "Off shows their real names, still in their colours.",
+                    Share::receivingNicks, Share::receivingNicks));
+        }
+        return out;
     }
 
     static Flow flow() {
@@ -120,8 +131,8 @@ public final class Nick {
         return !bypass && (mine() || SharedLooks.anyNames());
     }
 
-    /** How one player's name is drawn: its colours, unless it keeps each line's own, and its style. */
-    record Look(Flow flow, boolean keepColour, boolean bold, boolean italic, boolean underline, boolean strike) {
+    /** How one player's name is drawn: the nickname or "", its colours, unless it keeps each line's own, and its style. */
+    record Look(String text, Flow flow, boolean keepColour, boolean bold, boolean italic, boolean underline, boolean strike) {
 
         private Style on(Style base, int letter, int letters, long now) {
             Style s = base;
@@ -136,8 +147,29 @@ public final class Nick {
         /** Another player's, or null when there is nothing in it to draw. */
         static Look read(JsonObject o) {
             Flow flow = o.has("colours") ? Flow.read(o.getAsJsonObject("colours")) : null;
-            Look look = new Look(flow, flow == null, flag(o, "bold"), flag(o, "italic"), flag(o, "underline"), flag(o, "strike"));
-            return flow == null && !look.bold && !look.italic && !look.underline && !look.strike ? null : look;
+            String text = o.has("nick") ? clean(o.get("nick").getAsString()) : "";
+            Look look = new Look(text, flow, flow == null, flag(o, "bold"), flag(o, "italic"), flag(o, "underline"), flag(o, "strike"));
+            return text.isEmpty() && flow == null && !look.bold && !look.italic && !look.underline && !look.strike ? null : look;
+        }
+
+        /**
+         * A nickname a stranger typed. Signs that hide, stack up or turn text around are dropped, and so
+         * are square brackets, which would let anyone write themselves a rank.
+         */
+        static String clean(String nick) {
+            StringBuilder out = new StringBuilder();
+            nick.codePoints().limit(MAX).filter(Look::plain).forEach(out::appendCodePoint);
+            return out.toString().strip();
+        }
+
+        private static boolean plain(int cp) {
+            if (cp == '[' || cp == ']' || cp == '§') return false;
+            return switch (Character.getType(cp)) {
+                case Character.CONTROL, Character.FORMAT, Character.PRIVATE_USE, Character.SURROGATE, Character.UNASSIGNED,
+                     Character.NON_SPACING_MARK, Character.ENCLOSING_MARK, Character.COMBINING_SPACING_MARK,
+                     Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR -> false;
+                default -> true;
+            };
         }
 
         private static boolean flag(JsonObject o, String key) {
@@ -146,13 +178,15 @@ public final class Nick {
     }
 
     private static Look look() {
-        return new Look(FLOW, keepColour, bold, italic, underline, strike);
+        return new Look(text, FLOW, keepColour, bold, italic, underline, strike);
     }
 
-    /** What other Clover players are told: the colours and style, never the nickname. Null when off. */
+    /** What other Clover players are told: the colours and style, and the nickname if you show it. Null when off. */
     static JsonObject shared() {
-        if (!on() || keepColour && !bold && !italic && !underline && !strike) return null;
+        String nick = Share.sendingNick() && Share.told() ? Look.clean(text()) : "";
+        if (!on() || nick.isEmpty() && keepColour && !bold && !italic && !underline && !strike) return null;
         JsonObject o = new JsonObject();
+        if (!nick.isEmpty()) o.addProperty("nick", nick);
         if (!keepColour) o.add("colours", FLOW.write());
         if (bold) o.addProperty("bold", true);
         if (italic) o.addProperty("italic", true);
@@ -271,8 +305,8 @@ public final class Nick {
             if (end == i) { out.add(in.get(i++)); continue; }
             Look look = word.length() > LONGEST ? null : lookOf(word.toString());
             if (look == null) out.addAll(in.subList(i, end));
-            else if (word.toString().equals(meLower) && !text.isEmpty()) {
-                int[] nick = text.codePoints().toArray();
+            else if (!look.text.isEmpty() && (word.toString().equals(meLower) || Share.receivingNicks() && !Share.passesAsAnother(word.toString(), look.text))) {
+                int[] nick = look.text.codePoints().toArray();
                 for (int k = 0; k < nick.length; k++) out.add(new Glyph(in.get(i).style, nick[k], look, k, nick.length));
             } else {
                 for (int k = i; k < end; k++) out.add(new Glyph(in.get(k).style, in.get(k).cp, look, k - i, end - i));

@@ -2,6 +2,7 @@ package com.clover.hooks;
 
 import com.clover.custom.GlintCarrier;
 import com.clover.custom.Customize;
+import com.clover.custom.HypixelPack;
 import com.clover.custom.Paint;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.renderer.item.ItemModelResolver;
@@ -27,7 +28,7 @@ abstract class ItemCustomizeMixin {
 
     @ModifyVariable(method = "updateForTopItem", at = @At("HEAD"), argsOnly = true)
     private ItemStack clover$styled(ItemStack stack, @Local(argsOnly = true) ItemOwner owner) {
-        return Customize.forRender(stack, owner == null ? null : owner.asLivingEntity());
+        return Customize.forRender(HypixelPack.withoutPack(stack), owner == null ? null : owner.asLivingEntity());
     }
 
     /**

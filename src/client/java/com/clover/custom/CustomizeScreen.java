@@ -2576,11 +2576,11 @@ public final class CustomizeScreen extends Screen {
     private boolean resets() { return tab == Tab.ITEM || tab == Tab.SKINS; }
     private int matchX() { return px + EDGE + font.width(RESET) + 20 + 6; }
 
-    /** Who sees what this tab changes. A nickname and an item's name never leave your game. */
+    /** Who sees what this tab changes. An item's name never leaves your game. */
     private String footnote() {
         boolean shared = Share.sending() && !Share.server.isEmpty();
         return !shared || tab == Tab.BLOCKS ? "Only you can see these changes"
-                : tab == Tab.NAME ? "Clover players see the colours, not the nickname" : "Other Clover players can see these";
+                : tab == Tab.NAME ? Share.sendingNick() ? "Other Clover players can see these" : "Clover players see the colours, not the nickname" : "Other Clover players can see these";
     }
 
     private void drawFooter(GuiGraphicsExtractor g, int mx, int my) {

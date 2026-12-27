@@ -28,6 +28,9 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.16.0", "Nicknames and the Hypixel pack", List.of(
+                    "Clover players see each other's nicknames, not only the colours",
+                    "Hypixel Pack Off, under Visual, hides Hypixel's own texture pack")),
             new Release("v0.15.0", "Dyes for each piece", List.of(
                     "Pick a dye for each armor piece, or all of them, and press Apply",
                     "Dyes work on any armor, not only leather, and show over texture packs")),

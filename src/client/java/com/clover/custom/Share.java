@@ -8,7 +8,9 @@ import com.google.gson.JsonParser;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.ProfileKeyPair;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,7 +51,9 @@ final class Share {
     private static final int BATCH = 50, MAX_BYTES = 30_000;
     private static final long REFRESH_MS = 60_000, BETWEEN_MS = 3_000, SETTLE_MS = 3_000, MAX_WAIT_MS = 10 * 60_000;
 
-    private static boolean loaded, sending = true, receiving = true;
+    private static boolean loaded, sending = true, receiving = true, sendingNick = true, receivingNicks = true;
+    /** Whether you were told that others see your nickname. It used to stay in your game, so it isn't sent before that. */
+    private static boolean told;
     /** What the server last took from this account, so an unchanged look is not sent again. */
     private static String sent = "";
     private static boolean dirty = true;
@@ -92,13 +96,51 @@ final class Share {
         save();
     }
 
+    static boolean sendingNick() { load(); return sendingNick; }
+    static boolean receivingNicks() { load(); return receivingNicks; }
+    static boolean told() { load(); return told; }
+
+    static void sendingNick(boolean on) {
+        load();
+        sendingNick = on;
+        changed();
+        save();
+    }
+
+    static void receivingNicks(boolean on) {
+        load();
+        receivingNicks = on;
+        Nick.changed();
+        save();
+    }
+
+    /** Whether a nickname holds the name of you or of someone else around you, which would make its owner look like them. */
+    static boolean passesAsAnother(String owner, String nick) {
+        for (String word : nick.split("[^A-Za-z0-9_]+")) {
+            if (word.isEmpty() || word.equalsIgnoreCase(owner)) continue;
+            if (word.equalsIgnoreCase(Nick.me())) return true;
+            for (Known k : KNOWN.values()) if (word.equalsIgnoreCase(k.name)) return true;
+        }
+        return false;
+    }
+
+    private static void tell(Minecraft mc) {
+        if (told || !sending || !sendingNick || !Nick.on() || Nick.text().isEmpty()) return;
+        told = true;
+        mc.gui.hud.getChat().addClientSystemMessage(Component.literal("Clover ").withStyle(ChatFormatting.GREEN)
+                .append(Component.literal("Other Clover players now see your nickname. To keep it to yourself, turn off "
+                        + "\"Show others your nickname\" under Visual, Name Colours.").withStyle(ChatFormatting.GRAY)));
+        changed();
+        save();
+    }
+
     static String status() {
         load();
         if (server.isEmpty()) return "Not available yet. For now only you can see your looks.";
         if (!sending && !receiving) return "Off. Turning off \"Show others your looks\" also takes yours off the server.";
         if (unreachable) return "Clover's sharing server isn't answering. It will be tried again on its own.";
         if (sending && unsigned) return "Minecraft has not given your game a signing key, so your looks can't be sent. Restarting the game usually fixes it.";
-        return "Clover asks its server about players near you by their account id. Names you type are never sent.";
+        return "Clover asks its server about players near you by their account id. Names you type for items are never sent.";
     }
 
     private static Path file() {
@@ -113,6 +155,9 @@ final class Share {
             JsonObject o = JsonParser.parseString(Files.readString(file())).getAsJsonObject();
             sending = !o.has("send") || o.get("send").getAsBoolean();
             receiving = !o.has("receive") || o.get("receive").getAsBoolean();
+            sendingNick = !o.has("send_nick") || o.get("send_nick").getAsBoolean();
+            receivingNicks = !o.has("receive_nicks") || o.get("receive_nicks").getAsBoolean();
+            told = o.has("told_nick") && o.get("told_nick").getAsBoolean();
             if (o.has("sent")) sent = o.get("sent").getAsString();
         } catch (Exception e) {
             LOG.warn("share.json unreadable: {}", e.toString());
@@ -123,6 +168,9 @@ final class Share {
         JsonObject o = new JsonObject();
         o.addProperty("send", sending);
         o.addProperty("receive", receiving);
+        o.addProperty("send_nick", sendingNick);
+        o.addProperty("receive_nicks", receivingNicks);
+        o.addProperty("told_nick", told);
         o.addProperty("sent", sent);
         try {
             Files.createDirectories(file().getParent());
@@ -155,6 +203,7 @@ final class Share {
     private static void tick(Minecraft mc) {
         if (server.isEmpty() || mc.player == null || mc.getConnection() == null || !Servers.active()) return;
         long now = System.currentTimeMillis();
+        if (!(mc.gui.screen() instanceof CustomizeScreen)) tell(mc);
         // Not while the customizer is open: every drag of a colour would be a change.
         if (dirty && !uploading && now >= nextUpload && now - changedAt >= SETTLE_MS && !(mc.gui.screen() instanceof CustomizeScreen))
             upload(mc);
