@@ -9,6 +9,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.SkullBlock;
 
 import java.lang.reflect.Method;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Catharsis is the mod that lets a texture pack (FurfSky) give SkyBlock armour its own look.
@@ -44,6 +46,15 @@ public final class PackArmour {
         state.wornHeadProfile = skin;
     }
 
+    private static List<String> covers(EquipmentSlot slot) {
+        return switch (slot) {
+            case HEAD -> List.of("HEAD");
+            case CHEST -> List.of("CHEST", "WAIST", "LEFT_ARM", "RIGHT_ARM");
+            case LEGS -> List.of("WAIST", "LEFT_LEG", "RIGHT_LEG");
+            default -> List.of("LEFT_LEG", "RIGHT_LEG");
+        };
+    }
+
     /** By reflection, so that Clover neither needs Catharsis nor breaks when it changes. */
     private static void clear(Object state, EquipmentSlot slot) {
         try {
@@ -57,6 +68,9 @@ public final class PackArmour {
             };
             for (Method m : armour.getClass().getMethods())
                 if (m.getName().equals(setter) && m.getParameterCount() == 1) m.invoke(armour, (Object) null);
+            // A pack can hide the parts of you its armour covers. Leather leaves some of them bare, so they come back.
+            var hidden = (Map<?, ?>) armour.getClass().getMethod("getPartVisibility").invoke(armour);
+            hidden.keySet().removeIf(part -> covers(slot).contains(part.toString()));
         } catch (ReflectiveOperationException | RuntimeException e) {
             present = false;
             System.err.println("[Clover] Can't take a texture pack's armour off dyed pieces: " + e);
