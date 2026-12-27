@@ -63,7 +63,7 @@ public final class Nick {
     public static Module module() {
         load();
         return new Module("visual.nick", "Name Colours",
-                "Colour your name for you and other Clover players. A nickname stays yours alone.", "Visual",
+                "Put your own colours or a moving gradient on your name, or show a nickname to yourself.", "Visual",
                 () -> on, v -> { on(v); save(); },
                 List.of(new Setting.Action("Name and colours", "Opens the editor.", "Edit",
                         () -> CustomizeScreen.openName(Minecraft.getInstance().gui.screen()))));

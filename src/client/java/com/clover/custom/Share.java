@@ -94,7 +94,7 @@ final class Share {
 
     static String status() {
         load();
-        if (server.isEmpty()) return "This build has no sharing server yet, so only you can see your looks.";
+        if (server.isEmpty()) return "Not available yet. For now only you can see your looks.";
         if (!sending && !receiving) return "Off. Turning off \"Show others your looks\" also takes yours off the server.";
         if (unreachable) return "Clover's sharing server isn't answering. It will be tried again on its own.";
         if (sending && unsigned) return "Minecraft has not given your game a signing key, so your looks can't be sent. Restarting the game usually fixes it.";

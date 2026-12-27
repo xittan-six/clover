@@ -159,16 +159,24 @@ public final class Customize {
     public static Module module() {
         load();
         return new Module(ID, "Item Customizer",
-                "Restyle your items and blocks, and show your looks to other Clover players.", "Visual",
+                "Restyle your items and blocks" + (Share.server.isEmpty() ? ", just for you." : ", and show your looks to other Clover players."), "Visual",
                 () -> enabled, v -> { enabled = v; save(); },
-                List.of(
-                        new Setting.Action("Customize an item", "Opens the item in your hand. Type /customize, or set a key in Controls to use it over any slot.",
-                                "Open", Customize::openHeld),
-                        new Setting.Toggle("Show others your looks", "Players with Clover see your items and name colours. Your custom names stay private.",
-                                Share::sending, Share::sending),
-                        new Setting.Toggle("See other players' looks", "Shows the looks that other Clover players made.",
-                                Share::receiving, Share::receiving),
-                        new Setting.Note("Sharing", Share::status)));
+                settings());
+    }
+
+    /** The sharing switches only show in a build that has a server to share through. */
+    private static List<Setting> settings() {
+        List<Setting> out = new java.util.ArrayList<>();
+        out.add(new Setting.Action("Customize an item", "Opens the item in your hand. Type /customize, or set a key in Controls to use it over any slot.",
+                "Open", Customize::openHeld));
+        if (!Share.server.isEmpty()) {
+            out.add(new Setting.Toggle("Show others your looks", "Players with Clover see your items and name colours. Your custom names stay private.",
+                    Share::sending, Share::sending));
+            out.add(new Setting.Toggle("See other players' looks", "Shows the looks that other Clover players made.",
+                    Share::receiving, Share::receiving));
+        }
+        out.add(new Setting.Note("Sharing", Share::status));
+        return out;
     }
 
     static boolean enabled() {

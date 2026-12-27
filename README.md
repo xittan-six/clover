@@ -21,13 +21,15 @@ day Clover is installed, in `config/clover-stats.properties`. Slot
 locks are in `config/clover/`, remembered storage pages in `config/clover-storage-<profile>.nbt`.
 Rift guide progress is in
 `config/clover-rift-<profile>.json`. Your customized items, dyes and name colours are in
-`config/clover/`. None of it leaves your computer, apart from the looks described below.
+`config/clover/`. None of it leaves your computer, apart from the looks described below once sharing is switched on.
 
 ## The customizer
 Hold an item and type `/customize`, or set the Customize item key in Controls and press it over any slot.
 It restyles armor, weapons, heads, block textures and the colours of your name, on your screen.
 
-Other players with Clover can see your items and name colours, and you see theirs. For that Clover sends
+Showing your looks to other players with Clover is built in but not switched on: `share_server` in
+`gradle.properties` is empty, so nothing is sent and the switches are hidden. With a server set, players with
+Clover see each other's items and name colours. For that Clover sends
 your looks to its own server (the `server` folder), signed with the key Mojang gives your game, and asks
 the server about the players near you by their account id. The names you type for items and for yourself,
 and your block swaps, are never sent. Two switches under Visual, Item Customizer turn sending and seeing
