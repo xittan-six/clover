@@ -265,6 +265,8 @@ public final class Customize {
         // Hypixel puts these at the root of the custom data; saved or exported items nest them.
         CompoundTag info = tag.contains("id") || tag.contains("uuid") ? tag : tag.getCompoundOrEmpty("ExtraAttributes");
         String id = info.getStringOr("id", "");
+        // Every pet has the id PET, so which pet it is tells them apart: "PET:WOLF".
+        if (id.equals("PET")) id = "PET:" + petType(info);
         String shared = id.isEmpty() ? "item:" + item : "id:" + id;
         String uuid = info.getStringOr("uuid", "");
         k = uuid.isEmpty() ? new Keyed(item, shared, null, false, id) : new Keyed(item, "uuid:" + uuid, shared, true, id);
@@ -272,7 +274,15 @@ public final class Customize {
         return k;
     }
 
-    /** Hypixel's id for a stack ("HYPERION"), or "" for anything that is not a SkyBlock item. */
+    private static final java.util.regex.Pattern PET_TYPE = java.util.regex.Pattern.compile("\"type\"\\s*:\\s*\"(\\w+)\"");
+
+    /** What kind of pet it is, which Hypixel sends as a piece of JSON inside the item's data. */
+    private static String petType(CompoundTag info) {
+        var m = PET_TYPE.matcher(info.getStringOr("petInfo", ""));
+        return m.find() ? m.group(1) : info.getCompoundOrEmpty("petInfo").getStringOr("type", "");
+    }
+
+    /** Hypixel's id for a stack ("HYPERION", or "PET:WOLF" for a pet), or "" for anything that is not a SkyBlock item. */
     public static String skyBlockId(ItemStack stack) {
         Keyed k = keyed(stack);
         return k == null ? "" : k.id();

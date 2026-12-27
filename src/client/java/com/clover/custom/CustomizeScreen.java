@@ -146,7 +146,8 @@ public final class CustomizeScreen extends Screen {
         DyedItemColor dyed = hasItem ? this.item.get(DataComponents.DYED_COLOR) : null;
         this.originalDye = dyed == null ? null : 0xFF000000 | dyed.rgb();
         this.colourTarget = !dyeable() ? 1 : lastTarget >= 0 ? lastTarget : 0;
-        this.slot = hasItem ? Customize.slot(this.item) : null;
+        this.looks = hasItem ? Looks.forItem(this.item) : null;
+        this.slot = hasItem && !looks.carried() ? Customize.slot(this.item) : null;
         this.name = new Field(120, v -> { style().name = v.isBlank() ? null : v; Customize.changed(); });
         this.hex = new Field(7, this::typedHex);
         this.dyeName = new Field(32, v -> { if (dye != null && !v.isBlank()) { dye.name = v.trim(); Customize.changed(); } });
@@ -160,7 +161,6 @@ public final class CustomizeScreen extends Screen {
         Looks.packsChanged();
         Looks.warm();
         Dyes.loadSkyblock();
-        this.looks = hasItem ? Looks.forItem(this.item) : null;
         if (hasItem) {
             Customize.Style s = Customize.style(this.item);
             if (s != null && s.name != null) name.set(s.name);
@@ -820,7 +820,7 @@ public final class CustomizeScreen extends Screen {
     private int lookRowsH;
 
     /** Trims are for armour; a head item gets the variant picker in that space instead. */
-    private boolean trimmable() { return slot != null && !looks.head(); }
+    private boolean trimmable() { return slot != null && !looks.head() && !looks.carried(); }
 
     /** The picked look's colour variants, when it has some (Sorrow Samurai's eighteen). */
     private List<Looks.Look> variants() {
@@ -844,7 +844,7 @@ public final class CustomizeScreen extends Screen {
     private int variantsAt = -1;
     private List<Looks.Look> variantList = List.of();
 
-    private boolean bottomPanel() { return trimmable() || looks.head() && !variants().isEmpty(); }
+    private boolean bottomPanel() { return trimmable() || (looks.head() || looks.carried()) && !variants().isEmpty(); }
     private int gridSectionH() { return rh - (bottomPanel() ? TRIM_H + GAP : 0); }
     private int gridTop() { return ry + 34 + filterH(); }
     private int gridH() { return gridSectionH() - (gridTop() - ry) - 24; }

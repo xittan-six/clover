@@ -46,7 +46,12 @@ public final class SkullAnims {
     private static volatile Map<String, Anim> byTexture = Map.of();
     /** Skin key -> its family's keys, in file order, for the ones with more than one. */
     private static volatile Map<String, List<String>> families = Map.of();
+    /** Skin key -> its skin item's id, or the words its family shares. */
     private static volatile Map<String, String> stems = Map.of();
+    /** Skin item id -> the first of its variants. */
+    private static volatile Map<String, String> leaders = Map.of();
+    /** Skin item id -> what the skin is called. */
+    private static volatile Map<String, String> names = Map.of();
     private static boolean asked;
     private static volatile List<Looks.Look> skins = List.of();
 
@@ -123,6 +128,15 @@ public final class SkullAnims {
         }
         Map<String, String> wikiStem = new HashMap<>();
         mergeWiki(keys, tex, order, wikiStem);
+        // A skin's variants are the skin item's id with more words after it, so the longest id
+        // that fits says whose they are. What is left goes by the words it shares with others.
+        Map<String, String> skinNames = new HashMap<>();
+        for (Looks.NeuSkin n : Looks.neuSkins()) skinNames.put(n.id(), n.name().replaceFirst(" Skin$", ""));
+        for (String k : order) if (!wikiStem.containsKey(k))
+            for (String id = k; ; id = id.substring(0, id.lastIndexOf('_'))) {
+                if (skinNames.containsKey(id)) { wikiStem.put(k, id); break; }
+                if (id.indexOf('_') < 0) break;
+            }
         // Families: the shortest stem of two or more words that another skin shares. That
         // keeps one skin's sets together (Warden Spartan's 20 colours of 16, Fermento
         // Ultimate's crops), where dropping only the last word split each set apart.
@@ -136,7 +150,7 @@ public final class SkullAnims {
         for (String k : order) {
             String[] w = k.split("_");
             String s = wikiStem.get(k);
-            for (int n = 2; n < w.length && s == null; n++) {
+            for (int n = 2; n < w.length && s == null && !k.startsWith("PET_SKIN"); n++) {
                 String c = String.join("_", java.util.Arrays.copyOf(w, n));
                 if (counts.getOrDefault(c, 0) >= 2) s = c;
             }
@@ -146,6 +160,8 @@ public final class SkullAnims {
         }
         // Named by everything the members share: NECRON_DIAMOND_KNIGHT, not NECRON_DIAMOND.
         for (List<String> members : fam.values()) {
+            // A known skin keeps its id, which leads back to its name.
+            if (wikiStem.containsKey(members.get(0))) continue;
             String[] first = members.get(0).split("_");
             int n = first.length;
             for (String m : members) {
@@ -160,6 +176,8 @@ public final class SkullAnims {
         }
         Map<String, List<String>> byMember = new HashMap<>();
         for (List<String> members : fam.values()) for (String k : members) byMember.put(k, members);
+        Map<String, String> first = new HashMap<>();
+        for (String k : order) if (wikiStem.containsKey(k)) first.putIfAbsent(wikiStem.get(k), k);
         // The looks: one per skin, a family once (its first), named after the family.
         List<Looks.Look> looks = new ArrayList<>(), other = new ArrayList<>();
         for (String k : order) {
@@ -178,6 +196,8 @@ public final class SkullAnims {
             byKey = keys;
             byTexture = tex;
             families = byMember;
+            names = skinNames;
+            leaders = first;
             stems = stemOf;
             skins = looks;
             otherSkins = other;
@@ -244,14 +264,12 @@ public final class SkullAnims {
         String key = keyOf(texture);
         if (key == null) return List.of();
         List<String> members = families.get(key);
-        // Pet skins come in families too (Golden Dragon's ages), but none of them is a helmet.
-        if (members == null || members.size() < 2 || key.startsWith("PET_SKIN")) return List.of();
-        String stem = stems.get(key);
+        if (members == null || members.size() < 2) return List.of();
         List<Looks.Look> out = new ArrayList<>();
         for (String k : members) {
             Anim a = byKey.get(k);
             if (a == null) continue;
-            String name = Looks.pretty(k.toLowerCase());
+            String name = Looks.pretty(k.replaceFirst("^PET_SKIN_", "").toLowerCase());
             out.add(new Looks.Look("skull:" + k, name, Looks.Source.SKINS, "minecraft:player_head", null, a.textures().get(0), null));
         }
         return out;
@@ -319,12 +337,7 @@ public final class SkullAnims {
      * NECRON_DIAMOND_KNIGHT (the skin item) is NECRON_DIAMOND_KNIGHT_BLACK and its variants.
      */
     static String leaderFor(String id) {
-        if (byKey.isEmpty()) return null;
-        String hit = byKey.containsKey(id) ? id : null;
-        if (hit == null) for (String k : byKey.keySet()) if (k.startsWith(id + "_")) { hit = k; break; }
-        if (hit == null) return null;
-        List<String> members = families.get(hit);
-        return members == null ? hit : members.get(0);
+        return leaders.get(id);
     }
 
     static String firstTexture(String key) {
@@ -336,7 +349,7 @@ public final class SkullAnims {
     static String family(String texture) {
         String key = keyOf(texture);
         String stem = key == null ? null : stems.get(key);
-        return stem == null ? "" : Looks.pretty(stem.toLowerCase());
+        return stem == null ? "" : names.getOrDefault(stem, Looks.pretty(stem.toLowerCase()));
     }
 
     /** Which skull a texture is, animated or not: by its first frame for still ones too. */

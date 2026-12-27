@@ -124,7 +124,11 @@ public final class Looks {
         Identifier model = look.model == null ? null : Identifier.tryParse(look.model);
         if (model != null) out.set(DataComponents.ITEM_MODEL, model);
         // An animated skin shows the frame for now; Customize rebuilds moving copies as time passes.
-        if (look.skin != null) out.set(DataComponents.PROFILE, profile(SkullAnims.now(look.skin)));
+        if (look.skin != null) {
+            out.set(DataComponents.PROFILE, profile(SkullAnims.now(look.skin)));
+            // Only the plain head model draws a skin, whatever model the server gave this one.
+            if (model == null) out.set(DataComponents.ITEM_MODEL, Items.PLAYER_HEAD.components().get(DataComponents.ITEM_MODEL));
+        }
         if (look.colour != null) out.set(DataComponents.DYED_COLOR, new DyedItemColor(look.colour & 0xFFFFFF));
         return out;
     }
@@ -182,8 +186,10 @@ public final class Looks {
     public static final class ForItem {
         private final ItemStack stack;
         private final String id;
-        private String category = "", name = "";
+        private String category = "";
         private boolean head;
+        /** A backpack, power orb, minion or pet: a head to look at, but nothing you wear, so only its own skins fit. */
+        private final boolean carried;
         private final EquipmentSlot slot;
         private final Map<Source, List<Look>> lists = new HashMap<>();
         private int madeAt = -1;
@@ -191,7 +197,9 @@ public final class Looks {
         ForItem(ItemStack stack) {
             this.stack = stack;
             this.id = itemId(stack);
-            this.slot = Customize.slot(stack);
+            List<NeuSkin> mine = neuSkins().stream().filter(n -> n.fits(id)).toList();
+            this.carried = !mine.isEmpty() && mine.stream().noneMatch(NeuSkin::worn);
+            this.slot = carried ? null : Customize.slot(stack);
             describe();
         }
 
@@ -199,8 +207,7 @@ public final class Looks {
         private void describe() {
             Def def = defs.get(id);
             category = def == null || def.category == null ? "" : def.category;
-            name = def == null ? "" : def.name;
-            head = onHead(stack, category);
+            head = !carried && onHead(stack, category);
         }
 
         /** One kind's looks, or every kind's in heading order for null. */
@@ -241,20 +248,22 @@ public final class Looks {
             return head;
         }
 
+        public boolean carried() {
+            return carried;
+        }
+
         public boolean loading() {
             return !skyblockState.isEmpty();
         }
 
         private List<Look> make(Source s) {
             List<Look> out = new ArrayList<>();
+            if (carried && s != Source.OFFICIAL) return out;
             switch (s) {
                 case OFFICIAL -> {
-                    // The item skins whose "applies to" names this item.
-                    String mine = plain(name);
-                    if (!head || mine.isBlank()) break;
                     Set<String> seen = new HashSet<>();
                     for (NeuSkin n : neuSkins())
-                        if (plain(n.applies()).contains(mine)) {
+                        if (n.fits(id)) {
                             Look l = neuLook(n, Source.OFFICIAL);
                             if (seen.add(l.key())) out.add(l);
                         }
@@ -274,7 +283,7 @@ public final class Looks {
                     for (Look l : heads.getOrDefault(s, List.of())) if (!l.key().equals("skyblock:" + id)) out.add(l);
                     if (s == Source.OTHER) {
                         out.addAll(SkullAnims.otherSkins());
-                        for (NeuSkin n : neuSkins()) if (!n.worn()) out.add(neuLook(n, Source.OTHER));
+                        for (NeuSkin n : neuSkins()) if (!n.worn() && !n.company()) out.add(neuLook(n, Source.OTHER));
                     }
                 }
                 case LEATHER -> {
@@ -368,11 +377,6 @@ public final class Looks {
         loads++;
     }
 
-    /** "Storm's Helmet" and "Storm Helmet" are the same item to a description. */
-    private static String plain(String s) {
-        return strip(s).replace("'s ", " ").toLowerCase(Locale.ROOT);
-    }
-
     private static List<Look> sorted(List<Look> l) {
         l.sort((a, b) -> a.name().compareToIgnoreCase(b.name()));
         return l;
@@ -380,31 +384,48 @@ public final class Looks {
 
     // ── skyblock item skins ──────────────────────────────────────────────────
 
-    /** A SkyBlock item skin: its head texture and the gear it says it applies to. */
-    record NeuSkin(String id, String name, String texture, String applies, boolean worn) {
+    private static final java.util.regex.Pattern MINION = java.util.regex.Pattern.compile("\\w+_GENERATOR_\\d+");
+
+    /**
+     * A SkyBlock item skin: its head texture and the ids of the items it goes on. A pet is
+     * "PET:WOLF", and a minion is "MINION" since its skins go on any of them.
+     */
+    record NeuSkin(String id, String name, String texture, Set<String> items, boolean worn) {
+
+        boolean fits(String item) {
+            return items.contains(MINION.matcher(item).matches() ? "MINION" : item);
+        }
+
+        /** For a pet or a minion, which are a crowd of their own and never something to wear. */
+        boolean company() {
+            return items.stream().anyMatch(i -> i.startsWith("PET:") || i.equals("MINION"));
+        }
     }
 
-    private static List<NeuSkin> neuSkins;
+    private static volatile List<NeuSkin> neuSkins;
 
     /**
      * Every SkyBlock item skin, shipped as clover_skins/skyblock_skins.json (from the
-     * NotEnoughUpdates item repo, MIT; built by tools/skyblock_skins). Neither Hypixel's
-     * item list nor the animated-skull list has the single ones, like Chaos Terror.
+     * NotEnoughUpdates item repo, MIT; built by tools/skyblock_skins/build.py). Neither Hypixel's
+     * item list nor the animated-skull list has the single ones, like Chaos Terror. Read from the
+     * mod's own jar, since it is first asked for before the game's resources are loaded.
      */
     static List<NeuSkin> neuSkins() {
         if (neuSkins != null) return neuSkins;
         List<NeuSkin> out = new ArrayList<>();
         try {
-            var res = Minecraft.getInstance().getResourceManager()
-                    .getResource(Identifier.fromNamespaceAndPath("clover_skins", "skyblock_skins.json"));
-            if (res.isPresent()) try (var in = new InputStreamReader(res.get().open(), StandardCharsets.UTF_8)) {
+            var file = Looks.class.getResourceAsStream("/assets/clover_skins/skyblock_skins.json");
+            if (file != null) try (var in = new InputStreamReader(file, StandardCharsets.UTF_8)) {
                 for (JsonElement e : JsonParser.parseReader(in).getAsJsonObject().getAsJsonArray("skins")) {
                     JsonObject o = e.getAsJsonObject();
-                    out.add(new NeuSkin(str(o, "id"), strip(str(o, "name")), str(o, "texture"), str(o, "applies"),
+                    Set<String> items = new HashSet<>();
+                    for (JsonElement i : o.getAsJsonArray("items")) items.add(i.getAsString());
+                    out.add(new NeuSkin(str(o, "id"), strip(str(o, "name")), str(o, "texture"), items,
                             o.has("worn") && o.get("worn").getAsBoolean()));
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            System.err.println("[Clover] skins unreadable: " + e);
         }
         return neuSkins = out;
     }
