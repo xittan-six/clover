@@ -139,6 +139,7 @@ public class CloverClient implements ClientModInitializer {
             registry.add(StoragePreview.module());
             registry.add(SlotLock.module());
             registry.add(com.clover.craft.RecipeHud.module());
+            registry.add(com.clover.qol.ArmorHex.module());
             registry.add(AuctionTotal.module());
             registry.add(Alerts.module());
             registry.add(DropAlerts.module());
@@ -185,6 +186,7 @@ public class CloverClient implements ClientModInitializer {
         StoragePreview.init();
         SlotLock.init();
         com.clover.craft.RecipeHud.init();
+        com.clover.qol.ArmorHex.init();
         Alerts.init();
         DropAlerts.init();
         CopyChat.init();

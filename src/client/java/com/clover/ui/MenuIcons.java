@@ -70,7 +70,7 @@ final class MenuIcons {
             case "clover.updates" -> BROADCAST;
             case "inventory.calculator" -> GRID;
             case "visual.gifs" -> SPARKLES;
-            case "hud.armor", "visual.rarity" -> SHIRT;
+            case "hud.armor", "visual.rarity", "inventory.armorHex" -> SHIRT;
             case "hud.pet" -> FLAME;
             case "hud.cooldowns" -> CLOCK;
             case "hud.inventoryPreview", "visual.fullbright", "visual.noFog" -> EYE;

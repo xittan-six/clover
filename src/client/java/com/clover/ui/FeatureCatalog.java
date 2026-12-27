@@ -54,6 +54,7 @@ public final class FeatureCatalog {
         c.single("inventory.slotLock", "Inventory");
         c.single("inventory.recipes", "Inventory");
         c.single("visual.rarity", "Inventory");
+        c.single("inventory.armorHex", "Inventory");
         c.single("qol.auctionTotal", "Inventory");
         c.single("alerts", "Chat & Alerts");
         c.single("chat.drops", "Chat & Alerts");
