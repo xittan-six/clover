@@ -28,6 +28,9 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.14.1", "Shared looks", List.of(
+                    "Other players with Clover see your items and name gradient, and you see theirs",
+                    "Turn either off under Visual, Item Customizer")),
             new Release("v0.14.0", "The customizer", List.of(
                     "Restyle any item: colours, gradient dyes, glint, trims, skins and painted textures",
                     "A moving gradient for your name in chat, tab and over your head",

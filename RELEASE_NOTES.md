@@ -1,11 +1,7 @@
 For Minecraft 26.3 with Fabric Loader 0.20.1+ and Fabric API 0.170.0+.
 
-- New Item Customizer: hold an item and type `/customize`, or set a key in Controls and press it over any slot
-- Recolour leather armor with plain, gradient and SkyBlock dyes, and colour the enchant glint
-- Every Hypixel skin is listed on the item it was made for: 631 for helmets, backpacks, power orbs, minions and pets, with their colour variants
-- Give armor a trim, or paint an item's texture pixel by pixel
-- Name Colours puts your own colours or a moving gradient on your name in chat, the tab list and over your head
-- For now only you see your customized items and name. Showing them to other Clover players is planned for a later version
-- Block swaps make one block look like another, for you only
+- Other players with Clover now see your customized items and name gradient on Hypixel, and you see theirs
+- Names you type for items and for yourself stay on your screen, and so do block swaps
+- This is on from the start. To see others, Clover asks its own server about the players near you by their account id. Both directions can be turned off under Visual, Item Customizer, and turning yours off removes your looks from the server
 
-With 0.10.0 or newer this installs itself. Otherwise put `clover-0.14.0.jar` in your mods folder and take out any older Clover jar.
+With 0.10.0 or newer this installs itself. Otherwise put `clover-0.14.1.jar` in your mods folder and take out any older Clover jar.
