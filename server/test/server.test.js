@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { unstable_startWorker as startWorker } from "wrangler";
 
 const mojang = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -10,7 +11,7 @@ const ANNA = "11111111-2222-4333-8444-555555555555", BEN = "aaaaaaaa-bbbb-4ccc-9
 let worker;
 before(async () => {
   worker = await startWorker({
-    config: new URL("../wrangler.jsonc", import.meta.url).pathname,
+    config: fileURLToPath(new URL("../wrangler.jsonc", import.meta.url)),
     bindings: { TEST_KEY: { type: "plain_text", value: spki(mojang).toString("base64") } },
     dev: { persist: false, server: { port: 0 }, inspector: false, logLevel: "error" },
   });
