@@ -51,7 +51,7 @@ public final class RecipeHud {
     }
 
     private static final List<Favorite> FAVORITES = new ArrayList<>();
-    private static boolean enabled = true, missing, loaded;
+    private static boolean enabled = true, onScreen = true, totals = true, missing, loaded;
 
     public static Module module() {
         return new Module(ID, "Recipes", "Look up any recipe, and star items to see the total of everything they take.", "Inventory",
@@ -60,7 +60,10 @@ public final class RecipeHud {
                 new Setting.Note("How to use it", () -> "Type /clover recipes or press your recipe key. Star one or more items to put the total of what they take on your screen, like the iron for all the Enchanted Iron. "
                         + "Open each of your sacks once, so Clover knows what is in them. After that it follows the [Sacks] lines in chat, so leave those on in Hypixel's settings. "
                         + "In Edit HUD, pull the list's side to lay it out sideways, or its corner to change its size."),
-                new Setting.Toggle("Show in your inventory", "Shows the total list beside your inventory too. Click a material to open its recipe.",
+                new Setting.Toggle("Total items", "Adds up everything your starred items take, down to what you collect. Off lists each item's own materials.",
+                        () -> totals, v -> { totals = v; Totals.changed(); }),
+                new Setting.Toggle("Show on your screen", "Keeps the list on your HUD.", () -> onScreen, v -> onScreen = v),
+                new Setting.Toggle("Show in your inventory", "Shows the list beside your inventory. Click a material to open its recipe.",
                         () -> RecipePanel.enabled, v -> RecipePanel.enabled = v),
                 new Setting.Toggle("Only what's missing", "Leave out materials you have enough of.", () -> missing, v -> { missing = v; Totals.changed(); }),
                 Hud.position()));
@@ -68,12 +71,14 @@ public final class RecipeHud {
 
     static boolean enabled() { return enabled; }
 
+    static boolean totals() { return totals; }
+
     static boolean onlyMissing() { return missing; }
 
     public static void init() {
         Materials.init();
         RecipePanel.init();
-        Hud.add(ID, "Recipes", .01f, .35f, () -> enabled && SkyBlock.here() && !favorites().isEmpty() && !RecipePanel.showing(), RecipeHud::draw);
+        Hud.add(ID, "Recipes", .01f, .35f, () -> enabled && onScreen && SkyBlock.here() && !favorites().isEmpty() && !RecipePanel.showing(), RecipeHud::draw);
         HudLayout.sideways(ID, () -> shown(true).lines().size());
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
             if (!(screen instanceof AbstractContainerScreen<?> container)) return;

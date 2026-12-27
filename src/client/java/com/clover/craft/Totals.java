@@ -14,8 +14,10 @@ import java.util.List;
 final class Totals {
     private Totals() { }
 
-    /** One material, or a plain line of text when {@code id} is null. */
-    record Line(String id, String name, String value, long more, boolean some) {
+    /** One material, the name of the item the next ones are for, or a plain line of text when {@code id} is null. */
+    record Line(String id, String name, String value, long more, boolean some, boolean title) {
+        Line(String id, String name, String value, long more, boolean some) { this(id, name, value, more, some, false); }
+
         boolean ready() { return more == 0; }
     }
 
@@ -25,6 +27,7 @@ final class Totals {
     record Count(List<Item> items, List<Line> lines) { }
 
     static final int ROW = 12, ICON = 10, SLOT = 18, PAD = 5, LABEL = 12;
+    private static final Line NOTHING = new Line(null, "You have everything", "", 0, true);
     private static final int COUNT_EVERY_MS = 250;
     private static Count counted = new Count(List.of(), List.of());
     private static long countedAt;
@@ -37,24 +40,34 @@ final class Totals {
         if (now - countedAt < COUNT_EVERY_MS) return counted;
         countedAt = now;
         List<Item> items = new ArrayList<>();
+        List<Line> lines = new ArrayList<>();
+        boolean several = RecipeHud.favorites().size() > 1;
         Breakdown all = new Breakdown(Materials::have);
         for (RecipeHud.Favorite f : RecipeHud.favorites()) {
             Recipes.Recipe r = f.recipe();
             if (r == null) continue;
             items.add(new Item(f.id, Recipes.known(f.id).name() + (f.times > 1 ? " §7x" + RecipeHud.number(f.times) : "")));
-            all.add(r, f.times);
+            if (RecipeHud.totals()) {
+                all.add(r, f.times);
+                continue;
+            }
+            List<Line> own = new ArrayList<>();
+            r.materials(f.times).forEach((id, need) -> add(own, id, Materials.have(id), need));
+            if (several) lines.add(new Line(f.id, items.getLast().name(), "", 0, true, true));
+            lines.addAll(own.isEmpty() ? List.of(NOTHING) : own);
         }
-        List<Line> lines = new ArrayList<>();
-        for (Breakdown.Total t : all.totals())
-            if (!t.enough() || !RecipeHud.onlyMissing()) lines.add(line(t.id(), t.have(), t.need()));
-        // What is still to get comes first.
-        lines.sort(Comparator.comparing(Line::ready));
-        if (lines.isEmpty()) lines.add(new Line(null, "You have everything", "", 0, true));
+        if (RecipeHud.totals()) {
+            for (Breakdown.Total t : all.totals()) add(lines, t.id(), t.have(), t.need());
+            // What is still to get comes first.
+            lines.sort(Comparator.comparing(Line::ready));
+        }
+        if (lines.isEmpty()) lines.add(NOTHING);
         return counted = new Count(items, lines);
     }
 
-    static Line line(String id, long have, long need) {
-        return new Line(id, Recipes.known(id).name(), RecipeHud.number(have) + "/" + RecipeHud.number(need), Math.max(0, need - have), have > 0);
+    private static void add(List<Line> to, String id, long have, long need) {
+        if (have < need || !RecipeHud.onlyMissing())
+            to.add(new Line(id, Recipes.known(id).name(), RecipeHud.number(have) + "/" + RecipeHud.number(need), Math.max(0, need - have), have > 0));
     }
 
     // ── sizes ────────────────────────────────────────────────────────────────
@@ -101,7 +114,7 @@ final class Totals {
     static void box(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h) {
         Draw.roundedRect(g, x, y, w, h, Theme.RADIUS_SM, Draw.alpha(Theme.bg(), .45f));
         Draw.roundedRing(g, x, y, w, h, Theme.RADIUS_SM, Draw.alpha(Theme.accent(), .45f));
-        Draw.text(g, font, "Total items", x + PAD, y + 4, TrackerHud.labelColour());
+        Draw.text(g, font, RecipeHud.totals() ? "Total items" : "Materials", x + PAD, y + 4, TrackerHud.labelColour());
     }
 
     static void row(GuiGraphicsExtractor g, Font font, Line l, int x, int y, int w) {
@@ -114,7 +127,9 @@ final class Totals {
             g.pose().popMatrix();
             left += ICON + 3;
         }
-        Draw.text(g, font, Draw.fit(font, l.name(), right - left - 4), left, y + 2, Theme.text());
+        String name = Draw.fit(font, l.name(), right - left - 4);
+        Draw.text(g, font, name, left, y + 2, Theme.text());
+        if (l.title()) Draw.rect(g, left, y + 11, font.width(name), 1, Theme.accent());
         Draw.text(g, font, l.value(), right, y + 2, l.ready() ? Theme.pos() : l.some() ? Theme.text() : TrackerHud.labelColour());
     }
 }

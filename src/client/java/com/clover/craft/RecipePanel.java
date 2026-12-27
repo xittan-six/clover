@@ -165,6 +165,7 @@ final class RecipePanel {
 
     private static String tip(Totals.Line l) {
         String name = Recipes.known(l.id()).plain();
+        if (l.title()) return name;
         return l.ready() ? name + ": you have enough" : name + ": " + RecipeHud.number(l.more()) + " more";
     }
 }
