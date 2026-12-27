@@ -291,6 +291,7 @@ public final class HudLayout {
         SCALE.remove(id);
         ANCHOR.remove(id);
         STYLE.remove(id);
+        COLUMNS.remove(id);
         HIDDEN.remove(id);
     }
 
@@ -369,6 +370,31 @@ public final class HudLayout {
         else STYLE.put(id, s);
     }
 
+    // ── columns ───────────────────────────────────────────────────────────────
+
+    /** The most columns each readout that can be laid out sideways has a use for right now. */
+    private static final Map<String, java.util.function.IntSupplier> WIDEST = new java.util.HashMap<>();
+    private static final Map<String, Integer> COLUMNS = new LinkedHashMap<>();
+    private static final int MOST_COLUMNS = 99;
+
+    /** Lets Edit HUD lay an element out sideways; it reads {@link #columns} when it draws. */
+    public static void sideways(String id, java.util.function.IntSupplier widest) { WIDEST.put(id, widest); }
+
+    public static boolean sideways(String id) { return WIDEST.containsKey(id); }
+
+    public static int widest(String id) {
+        var widest = WIDEST.get(id);
+        return widest == null ? 1 : Math.max(1, widest.getAsInt());
+    }
+
+    /** How many columns were asked for, 1 being one list down. There may be fewer to show. */
+    public static int columns(String id) { return COLUMNS.getOrDefault(id, 1); }
+
+    public static void columns(String id, int n) {
+        if (n <= 1) COLUMNS.remove(id);
+        else COLUMNS.put(id, Math.min(n, MOST_COLUMNS));
+    }
+
     // ── categories, for the editor's list ─────────────────────────────────────
 
     /** Which part of the menu an element belongs to, by its id. */
@@ -385,22 +411,24 @@ public final class HudLayout {
 
     /** Everything about the layout at one moment, deep-copied so later changes don't touch it. */
     public record Snapshot(Map<String, float[]> pos, Map<String, Float> scale, Map<String, float[]> anchor,
-                           java.util.Set<String> hidden, Map<String, Style> style) { }
+                           java.util.Set<String> hidden, Map<String, Style> style, Map<String, Integer> columns) { }
 
     public static Snapshot capture() {
         Map<String, float[]> pos = new LinkedHashMap<>(), anchor = new LinkedHashMap<>();
         POS.forEach((k, v) -> pos.put(k, v.clone()));
         ANCHOR.forEach((k, v) -> anchor.put(k, v.clone()));
-        return new Snapshot(pos, new LinkedHashMap<>(SCALE), anchor, new java.util.LinkedHashSet<>(HIDDEN), new LinkedHashMap<>(STYLE));
+        return new Snapshot(pos, new LinkedHashMap<>(SCALE), anchor, new java.util.LinkedHashSet<>(HIDDEN), new LinkedHashMap<>(STYLE),
+                new LinkedHashMap<>(COLUMNS));
     }
 
     public static void apply(Snapshot s) {
-        POS.clear(); ANCHOR.clear(); SCALE.clear(); HIDDEN.clear(); STYLE.clear();
+        POS.clear(); ANCHOR.clear(); SCALE.clear(); HIDDEN.clear(); STYLE.clear(); COLUMNS.clear();
         s.pos().forEach((k, v) -> POS.put(k, v.clone()));
         s.anchor().forEach((k, v) -> ANCHOR.put(k, v.clone()));
         SCALE.putAll(s.scale());
         HIDDEN.addAll(s.hidden());
         STYLE.putAll(s.style());
+        COLUMNS.putAll(s.columns());
     }
 
     private static final String HEADER = "CLOVERHUD1", SHARE_PREFIX = "cloverhud:";
@@ -410,7 +438,7 @@ public final class HudLayout {
         StringBuilder b = new StringBuilder(HEADER);
         java.util.Set<String> ids = new java.util.LinkedHashSet<>();
         ids.addAll(s.pos().keySet()); ids.addAll(s.scale().keySet()); ids.addAll(s.anchor().keySet());
-        ids.addAll(s.hidden()); ids.addAll(s.style().keySet());
+        ids.addAll(s.hidden()); ids.addAll(s.style().keySet()); ids.addAll(s.columns().keySet());
         for (String id : ids) {
             float[] p = s.pos().get(id), a = s.anchor().get(id);
             Style st = s.style().getOrDefault(id, PLAIN);
@@ -420,6 +448,8 @@ public final class HudLayout {
                     .append('\t').append(a == null ? 0 : (int) a[0]).append('\t').append(a == null ? 0 : a[1]).append('\t').append(a == null ? 0 : a[2])
                     .append('\t').append(s.hidden().contains(id))
                     .append('\t').append(st.background()).append('\t').append(st.opacity()).append('\t').append(st.shadow());
+            // Last and only when set, so a layout without it still reads the same in older versions.
+            if (s.columns().containsKey(id)) b.append('\t').append(s.columns().get(id));
         }
         return b.toString();
     }
@@ -431,6 +461,7 @@ public final class HudLayout {
         Map<String, Float> scale = new LinkedHashMap<>();
         java.util.Set<String> hidden = new java.util.LinkedHashSet<>();
         Map<String, Style> style = new LinkedHashMap<>();
+        Map<String, Integer> columns = new LinkedHashMap<>();
         try {
             for (String line : text.split("\n")) {
                 String[] f = line.split("\t", -1);
@@ -444,11 +475,13 @@ public final class HudLayout {
                 if (Boolean.parseBoolean(f[7])) hidden.add(id);
                 Style st = new Style(Integer.parseInt(f[8]), Float.parseFloat(f[9]), Boolean.parseBoolean(f[10]));
                 if (!st.equals(PLAIN)) style.put(id, st);
+                int across = f.length > 11 ? Integer.parseInt(f[11].trim()) : 1;
+                if (across > 1) columns.put(id, Math.min(across, MOST_COLUMNS));
             }
         } catch (RuntimeException bad) {
             return null;
         }
-        return new Snapshot(pos, scale, anchor, hidden, style);
+        return new Snapshot(pos, scale, anchor, hidden, style, columns);
     }
 
     /** For the clipboard: the layout in one line that survives being pasted into chat. */
@@ -524,6 +557,7 @@ public final class HudLayout {
         ANCHOR.forEach((id, a) -> p.setProperty("hud." + id + ".anchor", (int) a[0] + "," + a[1] + "," + a[2]));
         HIDDEN.forEach(id -> p.setProperty("hud." + id + ".hidden", "true"));
         STYLE.forEach((id, s) -> p.setProperty("hud." + id + ".style", s.background() + "," + s.opacity() + "," + s.shadow()));
+        COLUMNS.forEach((id, n) -> p.setProperty("hud." + id + ".columns", n.toString()));
         int i = 0;
         for (Map.Entry<String, String> e : PRESETS.entrySet()) {
             p.setProperty("hudPreset." + i + ".name", e.getKey());
@@ -547,6 +581,8 @@ public final class HudLayout {
                     if (ai > 0 && ai < ANCHOR_POINTS.length) ANCHOR.put(id, new float[]{ai, Float.parseFloat(f[1]), Float.parseFloat(f[2])});
                 }
                 if ("true".equals(p.getProperty("hud." + id + ".hidden"))) HIDDEN.add(id);
+                String across = p.getProperty("hud." + id + ".columns");
+                if (across != null) columns(id, Integer.parseInt(across.trim()));
                 String s = p.getProperty("hud." + id + ".style");
                 if (s != null) {
                     String[] f = s.split(",");

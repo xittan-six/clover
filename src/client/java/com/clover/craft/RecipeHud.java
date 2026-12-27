@@ -2,14 +2,12 @@ package com.clover.craft;
 
 import com.clover.SkyBlock;
 import com.clover.hud.Hud;
+import com.clover.hud.HudLayout;
 import com.clover.hud.Toast;
-import com.clover.hud.TrackerHud;
-import com.clover.ui.Draw;
 import com.clover.ui.Keybinds;
 import com.clover.ui.Module;
 import com.clover.ui.RecipeScreen;
 import com.clover.ui.Setting;
-import com.clover.ui.Theme;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -29,14 +27,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
-/** The recipes you starred, on your screen, with how much of each material you have. */
+/** The recipes you starred, on your screen: the total of what they take, with how much you have. */
 public final class RecipeHud {
     private RecipeHud() { }
 
     private static final String ID = "inventory.recipes", KEY = ID + ".open";
-    private static final int ROW = 11, HEAD = 18, GAP = 5, MOST = 5_000;
+    private static final int BETWEEN = 14, MOST = 5_000;
 
     /** One starred item: which of its recipes, and how many times to craft it. */
     public static final class Favorite {
@@ -55,22 +52,29 @@ public final class RecipeHud {
 
     private static final List<Favorite> FAVORITES = new ArrayList<>();
     private static boolean enabled = true, missing, loaded;
-    private static double most = 5;
 
     public static Module module() {
-        return new Module(ID, "Recipes", "Look up any recipe, and star items to see what you still need.", "Inventory",
+        return new Module(ID, "Recipes", "Look up any recipe, and star items to see the total of everything they take.", "Inventory",
                 () -> enabled, v -> enabled = v, List.of(
                 new Setting.KeyAction(KEY, "Recipe key", "Opens the browser, or the recipe of the item under your mouse.", "Open", RecipeHud::open),
-                new Setting.Note("How to use it", () -> "Type /clover recipes or press your recipe key. Click the star on an item to put its materials on your screen. "
-                        + "Open each of your sacks once, so Clover knows what is in them. After that it follows the [Sacks] lines in chat, so leave those on in Hypixel's settings."),
-                new Setting.Toggle("Only what's missing", "Leave out materials you have enough of.", () -> missing, v -> missing = v),
-                new Setting.Slider("Items on screen", "How many starred items show at once.", 1, 10, 1, () -> most, v -> most = v, ""),
+                new Setting.Note("How to use it", () -> "Type /clover recipes or press your recipe key. Star one or more items to put the total of what they take on your screen, like the iron for all the Enchanted Iron. "
+                        + "Open each of your sacks once, so Clover knows what is in them. After that it follows the [Sacks] lines in chat, so leave those on in Hypixel's settings. "
+                        + "In Edit HUD, pull the list's side to lay it out sideways, or its corner to change its size."),
+                new Setting.Toggle("Show in your inventory", "Shows the total list beside your inventory too. Click a material to open its recipe.",
+                        () -> RecipePanel.enabled, v -> RecipePanel.enabled = v),
+                new Setting.Toggle("Only what's missing", "Leave out materials you have enough of.", () -> missing, v -> { missing = v; Totals.changed(); }),
                 Hud.position()));
     }
 
+    static boolean enabled() { return enabled; }
+
+    static boolean onlyMissing() { return missing; }
+
     public static void init() {
         Materials.init();
-        Hud.add(ID, "Recipes", .01f, .35f, () -> enabled && SkyBlock.here() && !favorites().isEmpty(), RecipeHud::draw);
+        RecipePanel.init();
+        Hud.add(ID, "Recipes", .01f, .35f, () -> enabled && SkyBlock.here() && !favorites().isEmpty() && !RecipePanel.showing(), RecipeHud::draw);
+        HudLayout.sideways(ID, () -> shown(true).lines().size());
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
             if (!(screen instanceof AbstractContainerScreen<?> container)) return;
             ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> !pressed(mc, container, event.key()));
@@ -142,6 +146,7 @@ public final class RecipeHud {
     }
 
     public static void save() {
+        Totals.changed();
         JsonArray list = new JsonArray();
         for (Favorite f : FAVORITES) {
             JsonObject o = new JsonObject();
@@ -160,62 +165,54 @@ public final class RecipeHud {
 
     // ── the readout ──────────────────────────────────────────────────────────
 
-    private record Line(String label, String value, int colour) { }
-    private record Block(String id, String title, String state, boolean ready, List<Line> lines) {
-        int height() { return HEAD + lines.size() * ROW; }
-    }
-
     public static String number(long n) {
         return n >= 1_000_000 ? Hud.compact(n) : String.format(Locale.ROOT, "%,d", n);
     }
 
-    private static List<Block> blocks(boolean sample) {
-        List<Block> out = new ArrayList<>();
-        for (Favorite f : favorites()) {
-            if (out.size() >= most) break;
-            Recipes.Recipe r = f.recipe();
-            if (r == null) continue;
-            List<Line> lines = new ArrayList<>();
-            int all = 0, done = 0;
-            for (Map.Entry<String, Long> e : r.materials(f.times).entrySet()) {
-                long have = Materials.have(e.getKey());
-                boolean enough = have >= e.getValue();
-                all++;
-                if (enough) done++;
-                if (!enough || !missing) lines.add(new Line(Recipes.known(e.getKey()).name(), number(have) + "/" + number(e.getValue()),
-                        enough ? Theme.pos() : have > 0 ? Theme.text() : TrackerHud.labelColour()));
-            }
-            String title = Recipes.known(f.id).name() + (f.times > 1 ? " §7x" + number(f.times) : "");
-            out.add(new Block(f.id, title, done == all ? "Ready" : done + "/" + all, done == all, lines));
-        }
-        if (out.isEmpty() && sample) out.add(new Block("ASPECT_OF_THE_END", "§9Aspect of the End", "1/2", false, List.of(
-                new Line("§aEnchanted Eye of Ender", "12/32", Theme.text()), new Line("§aEnchanted Diamond", "3/1", Theme.pos()))));
-        return out;
+    private static final Totals.Count SAMPLE = new Totals.Count(List.of(new Totals.Item("ASPECT_OF_THE_END", "§9Aspect of the End")), List.of(
+            new Totals.Line("ENDER_PEARL", "Ender Pearl", "1,240/10,240", 9_000, true), new Totals.Line("DIAMOND", "Diamond", "160/160", 0, true)));
+
+    private static Totals.Count shown(boolean sample) {
+        Totals.Count c = Totals.count();
+        return sample && c.items().isEmpty() ? SAMPLE : c;
     }
 
+    /** What the list is for, and under it a box with the totals, in as many columns as Edit HUD asks for. */
     private static int[] draw(GuiGraphicsExtractor g, Font font, int x, int y, boolean sample) {
-        List<Block> blocks = blocks(sample);
-        int w = 120, h = -GAP;
-        for (Block b : blocks) {
-            w = Math.max(w, 20 + font.width(b.title()) + 12 + font.width(b.state()) + 2);
-            for (Line l : b.lines()) w = Math.max(w, 4 + font.width(l.label()) + 14 + font.width(l.value()) + 2);
-            h += b.height() + GAP;
+        Totals.Count c = shown(sample);
+        List<Totals.Line> lines = c.lines();
+        int cell = 110;
+        for (Totals.Line l : lines) cell = Math.max(cell, Totals.width(font, l));
+        cell = Math.max(cell, Totals.headWidth(font, c.items()) - 2 * Totals.PAD);
+
+        // Never past the screen: a list too long for one column takes more, and what still does not fit is counted.
+        var window = Minecraft.getInstance().getWindow();
+        float scale = HudLayout.scale(ID);
+        int most = Math.max(1, ((int) (window.getGuiScaledWidth() / scale) - 2 * Totals.PAD + BETWEEN) / (cell + BETWEEN));
+        int wanted = Math.clamp(HudLayout.columns(ID), 1, lines.size());
+        int columns = Math.min(wanted, most), head, deep, room;
+        while (true) {
+            head = Totals.headHeight(c.items(), wide(columns, cell));
+            room = Math.max(1, ((int) (window.getGuiScaledHeight() / scale) - head - Totals.LABEL - 2 * Totals.PAD) / Totals.ROW);
+            deep = Math.ceilDiv(lines.size(), columns);
+            if (deep <= room || columns >= most) break;
+            columns++;
         }
-        h = Math.max(h, HEAD);
-        if (g == null) return new int[]{w, h};
-        int by = y;
-        for (Block b : blocks) {
-            g.item(Recipes.stack(b.id()), x, by);
-            Draw.text(g, font, b.title(), x + 20, by + 5, Theme.text());
-            Draw.textRight(g, font, b.state(), x + w - 2, by + 5, b.ready() ? Theme.pos() : TrackerHud.labelColour());
-            int ly = by + HEAD + 1;
-            for (Line l : b.lines()) {
-                Draw.text(g, font, l.label(), x + 4, ly, Theme.text());
-                Draw.textRight(g, font, l.value(), x + w - 2, ly, l.colour());
-                ly += ROW;
-            }
-            by += b.height() + GAP;
+        deep = Math.min(deep, room);
+        // Four rows over three columns only fill two of them.
+        columns = Math.min(columns, Math.ceilDiv(lines.size(), deep));
+        int w = wide(columns, cell), box = Totals.LABEL + deep * Totals.ROW + 2 * Totals.PAD - 2;
+        if (g == null) return new int[]{w, head + box};
+
+        Totals.head(g, font, c.items(), x, y, w);
+        Totals.box(g, font, x, y + head, w, box);
+        int fit = columns * deep, left = lines.size() - fit;
+        for (int i = 0; i < Math.min(fit, lines.size()); i++) {
+            Totals.Line l = left > 0 && i == fit - 1 ? new Totals.Line(null, "and " + (left + 1) + " more", "", 1, false) : lines.get(i);
+            Totals.row(g, font, l, x + Totals.PAD + i / deep * (cell + BETWEEN), y + head + Totals.PAD + Totals.LABEL + i % deep * Totals.ROW, cell);
         }
-        return new int[]{w, h};
+        return new int[]{w, head + box};
     }
+
+    private static int wide(int columns, int cell) { return columns * (cell + BETWEEN) - BETWEEN + 2 * Totals.PAD; }
 }

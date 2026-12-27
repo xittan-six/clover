@@ -92,8 +92,10 @@ public final class HudPlacementScreen extends Screen {
     private double pressMx, pressMy;
     private DoubleConsumer sliding;
     private int slideX, slideW;
-    /** The GIF being resized by its corner. */
+    /** The element being resized, by its corner (0) or its left (-1) or right (1) side, and where it was. */
     private String resizing;
+    private int side;
+    private int[] resizeFrom;
     /** The GIF whose Remove was pressed once, and when: a second press does it. */
     private String removing;
     private long removingAt;
@@ -228,7 +230,16 @@ public final class HudPlacementScreen extends Screen {
                 Draw.alpha(Theme.accent(), sel ? .95f : hot ? .7f : .28f));
         if (sel || hot) Draw.glow(g, x - 3, y - 3, w + 6, h + 6, Theme.RADIUS_SM, Theme.accent(), sel ? .8f : .5f);
         HudLayout.draw(id, g, font, true);
-        if (Gifs.is(id) && (sel || hot || id.equals(resizing))) {
+        boolean handles = sel || hot || id.equals(resizing);
+        if (HudLayout.sideways(id) && handles) {
+            // The sides to pull, for more or fewer columns.
+            int tall = Math.min(18, h), top = y + (h - tall) / 2;
+            for (int bar : new int[]{x - 5, x + w + 1}) {
+                Draw.roundedRect(g, bar, top, 4, tall, 2, Theme.text());
+                Draw.roundedRing(g, bar, top, 4, tall, 2, Theme.accent());
+            }
+        }
+        if (corner(id) && handles) {
             // The corner to pull.
             Draw.roundedRect(g, x + w - 3, y + h - 3, 8, 8, 2, Theme.text());
             Draw.roundedRing(g, x + w - 3, y + h - 3, 8, 8, 2, Theme.accent());
@@ -239,6 +250,9 @@ public final class HudPlacementScreen extends Screen {
         Draw.opacity(old);
         pose.popMatrix();
     }
+
+    /** Whether it has a corner to pull for its size. */
+    private static boolean corner(String id) { return Gifs.is(id) || HudLayout.sideways(id); }
 
     /** An equal-spacing mark: a line across the gap with ticks at the ends and its size. */
     private void drawSpacing(GuiGraphicsExtractor g, int[] s) {
@@ -342,7 +356,7 @@ public final class HudPlacementScreen extends Screen {
     private void drawCard(GuiGraphicsExtractor g, int mx, int my) {
         String id = primary;
         int[] b = bounds.get(id);
-        int w = CARD_W, h = 22 + ROW * 7 + 2 * 18 + 14 + (Gifs.is(id) ? 18 : 0);
+        int w = CARD_W, h = 22 + ROW * 7 + 2 * 18 + 14 + (Gifs.is(id) ? 18 : 0) + (HudLayout.sideways(id) ? ROW : 0);
         int[] at = cardPlace(b, w, h);
         int x = at[0], y = at[1];
         Chrome.panel(g, x, y, w, h);
@@ -356,6 +370,15 @@ public final class HudPlacementScreen extends Screen {
         float sf = (HudLayout.scale(id) - HudLayout.minScale(id)) / (HudLayout.maxScale(id) - HudLayout.minScale(id));
         slider(g, "scale", ix + 46, ry + 1, iw - 46, sf, f -> HudLayout.setScale(id, HudLayout.minScale(id) + (float) f * (HudLayout.maxScale(id) - HudLayout.minScale(id))));
         ry += ROW;
+
+        if (HudLayout.sideways(id)) {
+            int widest = HudLayout.widest(id), across = Math.min(HudLayout.columns(id), widest);
+            label(g, "Columns", ix, ry);
+            slider(g, "columns", ix + 46, ry + 1, iw - 46 - 16, widest == 1 ? 0 : (across - 1) / (float) (widest - 1),
+                    f -> HudLayout.columns(id, 1 + (int) Math.round(f * (widest - 1))));
+            Draw.textRight(g, font, String.valueOf(across), x + w - 8, ry, Theme.muted());
+            ry += ROW;
+        }
 
         label(g, "X", ix, ry);
         field(g, "x", ix + 12, ry - 1, 42, String.valueOf(b[0]));
@@ -861,7 +884,11 @@ public final class HudPlacementScreen extends Screen {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) for (int i = order.size() - 1; i >= 0; i--) {
             String id = order.get(i).getKey();
             int[] b = order.get(i).getValue();
-            if (!Gifs.is(id) || Math.abs(mx - b[0] - b[2] - 1) > 5 || Math.abs(my - b[1] - b[3] - 1) > 5) continue;
+            if (corner(id) && Math.abs(mx - b[0] - b[2] - 1) <= 5 && Math.abs(my - b[1] - b[3] - 1) <= 5) side = 0;
+            else if (HudLayout.sideways(id) && my >= b[1] && my < b[1] + b[3] && mx >= b[0] - 6 && mx < b[0]) side = -1;
+            else if (HudLayout.sideways(id) && my >= b[1] && my < b[1] + b[3] && mx >= b[0] + b[2] && mx < b[0] + b[2] + 6) side = 1;
+            else continue;
+            resizeFrom = b.clone();
             selected.clear();
             selected.add(id);
             primary = id;
@@ -917,6 +944,10 @@ public final class HudPlacementScreen extends Screen {
             int[] b = bounds.get(resizing);
             HudLayout.Renderer r = HudLayout.renderer(resizing);
             if (b == null || r == null) return true;
+            if (side != 0) {
+                pullSide(event.x());
+                return true;
+            }
             // The size whose corner is nearest the mouse. The top left stays where it is.
             int[] full = r.draw(null, font, 0, 0, true);
             double s = ((event.x() - b[0]) * full[0] + (event.y() - b[1]) * full[1]) / ((double) full[0] * full[0] + (double) full[1] * full[1]);
@@ -949,6 +980,24 @@ public final class HudPlacementScreen extends Screen {
             place(e.getKey(), b0[0] + mvx, b0[1] + mvy);
         }
         return true;
+    }
+
+    /** As many columns as bring the pulled side nearest the mouse. The other side stays where it is. */
+    private void pullSide(double mx) {
+        int[] from = resizeFrom;
+        double want = side > 0 ? mx - from[0] : from[0] + from[2] - mx;
+        int room = side > 0 ? width - from[0] : from[0] + from[2];
+        int best = 1, widest = HudLayout.widest(resizing);
+        double off = Double.MAX_VALUE;
+        for (int n = 1; n <= widest; n++) {
+            HudLayout.columns(resizing, n);
+            int w = HudLayout.size(resizing, font)[0];
+            if (n > 1 && w > room) break;
+            if (Math.abs(w - want) < off) { off = Math.abs(w - want); best = n; }
+        }
+        HudLayout.columns(resizing, best);
+        int[] size = HudLayout.size(resizing, font);
+        HudLayout.setPixels(resizing, side > 0 ? from[0] : Math.max(0, from[0] + from[2] - size[0]), from[1], size[0], size[1], width, height);
     }
 
     @Override

@@ -110,6 +110,8 @@ public final class Calculator {
         });
     }
 
+    public static boolean isOpen() { return enabled && open; }
+
     private static void open() {
         open = true;
         problem = "";

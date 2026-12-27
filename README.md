@@ -41,6 +41,9 @@ Every crafting and forge recipe, with a search. Star items to keep their materia
 much of each you carry and have in your sacks. Hypixel only shows what a sack holds when you open it, so open
 each one once. After that Clover follows the [Sacks] lines in chat. The counts stay in `config/clover/`.
 
+The list is one total for everything you starred, down to what you collect, less what you already have made.
+It shows beside your inventory too. In Edit HUD, pull the side of the recipe list to lay it out sideways, or its corner to resize it.
+
 ## Hypixel Pack Off
 A switch under Visual that hides Hypixel's own texture pack. The pack still loads, underneath the game's
 textures and your own packs, and items get back the look they had before it. Items that came out after the

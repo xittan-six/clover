@@ -1,10 +1,8 @@
 For Minecraft 26.3 with Fabric Loader 0.20.1+ and Fabric API 0.170.0+.
 
-- New: Recipes. Type `/clover recipes` to look up any crafting or forge recipe. Click a material to see how that is made, or open Can craft to see what you have everything for
-- Star one or more items and a small readout shows their materials, with how much you have on you and in your sacks. You can move it in Edit HUD
-- Open each of your sacks once so Clover knows what is in them. After that it follows the [Sacks] lines in chat, so leave those on in Hypixel's settings
-- Set a Recipe key under Inventory, Recipes to open the recipe of the item under your mouse
-- New: Armor Hex Codes, under Inventory. Leather armor shows its color code right below its name, which helps with Seymour's armor. It starts on. If you use the Seymour Analyzer mod, its own hex line shows instead
-- New: Toggle Sprint, under General. Press your sprint key once to keep sprinting, and again to stop. It uses the sprint key you set in Controls, and starts off
+- Changed: your starred recipes now show one total of everything you need, down to what you collect. Tarantula Silk shows its webs and flint, and Enchanted Iron shows the iron
+- With several items starred, the same material is added up into one line. Anything you have already made is taken off the total
+- New: the total list also shows beside your inventory. Click a material to open its recipe. You can turn this off with Show in your inventory, under Inventory, Recipes
+- New: the recipe list on your screen can go sideways. In Edit HUD, pull its left or right side for more columns, or its corner to change its size
 
-With 0.10.0 or newer this installs itself. Otherwise put `clover-0.17.0.jar` in your mods folder and take out any older Clover jar.
+With 0.10.0 or newer this installs itself. Otherwise put `clover-0.17.1.jar` in your mods folder and take out any older Clover jar.
