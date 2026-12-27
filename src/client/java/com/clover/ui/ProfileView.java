@@ -28,6 +28,9 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.15.0", "Dyes for each piece", List.of(
+                    "Pick a dye for each armor piece, or all of them, and press Apply",
+                    "Dyes work on any armor, not only leather, and show over texture packs")),
             new Release("v0.14.1", "Shared looks", List.of(
                     "Other players with Clover see your items and name gradient, and you see theirs",
                     "Turn either off under Visual, Item Customizer")),

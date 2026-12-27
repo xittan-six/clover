@@ -30,7 +30,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.item.equipment.Equippable;
@@ -115,6 +117,18 @@ public final class Customize {
         boolean empty() {
             return (name == null || name.isBlank()) && !dyed() && glint == Glint.DEFAULT
                     && !glintTinted() && look == null && !trimmed() && paint == null;
+        }
+
+        /** Puts a colour or a saved dye (or neither) on the glint or the leather. */
+        void colour(boolean onGlint, Integer colour, String id) {
+            if (!onGlint) {
+                dye = colour;
+                dyeId = id;
+                return;
+            }
+            glintColour = colour;
+            glintId = id;
+            if ((colour != null || id != null) && glint == Glint.OFF) glint = Glint.DEFAULT;
         }
 
         boolean dyed() {
@@ -266,7 +280,7 @@ public final class Customize {
         if (k != null && k.item().equals(item)) return k;
         CompoundTag tag = data.copyTag();
         if (tag.contains(PREVIEW_TAG)) {
-            k = new Keyed(item, PREVIEW_KEY, null, true, "");
+            k = new Keyed(item, PREVIEW_KEY + tag.getStringOr(PREVIEW_TAG, ""), null, true, "");
             KEYS.put(data, k);
             return k;
         }
@@ -299,35 +313,57 @@ public final class Customize {
     // ── dye preview ──────────────────────────────────────────────────────────
 
     /**
-     * The Dyes tab's preview set wears whichever dye is open. Its pieces carry this tag and
-     * are styled from {@link #previewDye} instead of the saved edits, so the preview goes
-     * through the same render hooks as real armour (the flow up the body included) without
-     * ever being written to disk.
+     * The figure on the Dyes tab tries dyes on before they are applied. It wears copies of
+     * your armour carrying this tag, styled from {@link #TRYING} instead of the saved edits,
+     * so they go through the same render hooks as real armour (the flow up the body included)
+     * without ever being written to disk.
      */
-    private static final String PREVIEW_TAG = "clover_preview", PREVIEW_KEY = "preview";
-    private static final Style PREVIEW = new Style();
-    static String previewDye;
+    private static final String PREVIEW_TAG = "clover_preview", PREVIEW_KEY = "preview:";
+    private static final Map<String, Style> TRYING = new HashMap<>();
+    private static final Map<String, TryOn> TRIED = new HashMap<>();
 
-    /** A plain leather piece that wears the open dye. */
-    static ItemStack previewPiece(net.minecraft.world.item.Item item) {
-        ItemStack s = new ItemStack(item);
-        CompoundTag tag = new CompoundTag();
-        tag.putBoolean(PREVIEW_TAG, true);
-        s.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
-        return s;
+    private record TryOn(ItemStack base, int version, String dyeId, boolean glint, ItemStack piece) {
+    }
+
+    /** This piece as it would look with the dye on its leather or its glint. One per place on the body. */
+    static ItemStack tryOn(ItemStack base, String place, String dyeId, boolean glint) {
+        TryOn was = TRIED.get(place);
+        if (was != null && was.version() == version && was.glint() == glint && was.dyeId().equals(dyeId)
+                && ItemStack.matches(was.base(), base)) return was.piece();
+        Style from = style(base), s = new Style();
+        if (from != null) {
+            s.dye = from.dye;
+            s.dyeId = from.dyeId;
+            s.glint = from.glint;
+            s.glintColour = from.glintColour;
+            s.glintId = from.glintId;
+            s.look = from.look;
+            s.trimPattern = from.trimPattern;
+            s.trimMaterial = from.trimMaterial;
+        }
+        s.colour(glint, null, dyeId);
+        ItemStack piece = base.copy();
+        CompoundTag tag = base.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        tag.putString(PREVIEW_TAG, place);
+        piece.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        TRYING.put(PREVIEW_KEY + place, s);
+        TRIED.put(place, new TryOn(base.copy(), version, dyeId, glint, piece));
+        return piece;
+    }
+
+    static void stopTrying() {
+        TRYING.clear();
+        TRIED.clear();
     }
 
     // ── edits ────────────────────────────────────────────────────────────────
 
     /** The edits for this stack, or null when it has none. */
     public static Style style(ItemStack stack) {
-        if (STYLES.isEmpty() && previewDye == null) return null;
+        if (STYLES.isEmpty() && TRYING.isEmpty()) return null;
         Keyed k = keyed(stack);
         if (k == null) return null;
-        if (k.key().equals(PREVIEW_KEY)) {
-            PREVIEW.dyeId = previewDye;
-            return previewDye == null ? null : PREVIEW;
-        }
+        if (k.key().startsWith(PREVIEW_KEY)) return TRYING.get(k.key());
         Style s = STYLES.get(k.key());
         // Edits made on a copy without a uuid cover every copy until one is edited itself.
         return s != null || k.shared() == null ? s : STYLES.get(k.shared());
@@ -392,7 +428,35 @@ public final class Customize {
         // 26.1 has no "dyeable" tag any more; the leather pieces and wolf armour are the
         // items whose models take a dye tint.
         String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
-        return path.startsWith("leather_") || path.equals("wolf_armor");
+        return path.startsWith("leather_") || path.equals("wolf_armor") || leatherFor(stack) != null;
+    }
+
+    /**
+     * The leather piece that stands in for armour of another material once it is dyed, or
+     * null when there is none (a head, an elytra). Only leather has a layer that takes a
+     * colour, so a dyed diamond chestplate is drawn as a leather one.
+     */
+    private static Item leatherFor(ItemStack stack) {
+        EquipmentSlot slot = slot(stack);
+        if (slot == null) return null;
+        String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        return switch (slot) {
+            case HEAD -> path.endsWith("_helmet") ? Items.LEATHER_HELMET : null;
+            case CHEST -> path.endsWith("_chestplate") ? Items.LEATHER_CHESTPLATE : null;
+            case LEGS -> path.endsWith("_leggings") ? Items.LEATHER_LEGGINGS : null;
+            case FEET -> path.endsWith("_boots") ? Items.LEATHER_BOOTS : null;
+            default -> null;
+        };
+    }
+
+    /** The stack in leather if it is made of something that can't show a colour. */
+    private static ItemStack inLeather(ItemStack stack) {
+        Item leather = leatherFor(stack);
+        if (leather == null || leather == stack.getItem()) return stack;
+        ItemStack out = stack.transmuteCopy(leather);
+        out.set(DataComponents.ITEM_MODEL, leather.components().get(DataComponents.ITEM_MODEL));
+        out.set(DataComponents.EQUIPPABLE, leather.components().get(DataComponents.EQUIPPABLE));
+        return out;
     }
 
     // ── styled copies, for drawing ───────────────────────────────────────────
@@ -411,7 +475,7 @@ public final class Customize {
     /** Keyed by the custom data object when there is one, for the reason KEYS is. */
     private static final Map<Object, Styled> STYLED = new MapMaker().weakKeys().makeMap();
 
-    private record Colours(int glint, int worn, Flow flow, String paint) {
+    private record Colours(int glint, int worn, Flow flow, String paint, boolean dyed, boolean look) {
     }
 
     /** The colours of each styled copy, read back by the glint and armour hooks. */
@@ -424,7 +488,7 @@ public final class Customize {
     public static ItemStack forRender(ItemStack stack, Entity owner) {
         if (bypass || stack == null || stack.isEmpty()) return stack;
         boolean theirs = theirs(owner);
-        if (theirs ? SharedLooks.isEmpty() : STYLES.isEmpty() && previewDye == null) return stack;
+        if (theirs ? SharedLooks.isEmpty() : STYLES.isEmpty() && TRYING.isEmpty()) return stack;
         // The screen's own preview shows the edits even with the module off or off-server:
         // you are looking at what it will look like, not at what is live.
         boolean editing = Minecraft.getInstance().gui.screen() instanceof CustomizeScreen;
@@ -458,8 +522,13 @@ public final class Customize {
         ItemStack copy = stack.copy();
         // The look goes on first, so a dye goes over it: a SkyBlock leather piece in your colour.
         if (s.look != null) copy = Looks.apply(copy, s.look);
-        if (s.trimmed()) trim(copy, s);
         boolean dyed = s.dyed() && dyeable(copy);
+        if (dyed) {
+            copy = inLeather(copy);
+            // Texture packs pick a SkyBlock item's icon by its id, and theirs would hide the colour.
+            copy.remove(DataComponents.CUSTOM_DATA);
+        }
+        if (s.trimmed()) trim(copy, s);
         if (dyed) copy.set(DataComponents.DYED_COLOR, new DyedItemColor(s.dyeAt(now, middle(stack)) & 0xFFFFFF));
         if (s.glint == Glint.ON || (s.glint == Glint.DEFAULT && s.glintTinted()))
             copy.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
@@ -469,7 +538,7 @@ public final class Customize {
         int worn = glint != 0 ? glint : s.glint == Glint.ON ? VANILLA_GLINT : 0;
         Flow df = s.dyeFlow();
         Flow flow = dyed && df != null && df.spread != 0 ? df : null;
-        COLOURS.put(copy, new Colours(glint, worn, flow, s.paint != null && !Paint.unpainted ? s.paint : null));
+        COLOURS.put(copy, new Colours(glint, worn, flow, s.paint != null && !Paint.unpainted ? s.paint : null, dyed, s.look != null));
         STYLED.put(by, new Styled(look, copy));
         return copy;
     }
@@ -549,6 +618,23 @@ public final class Customize {
     public static Flow wornFlow(ItemStack drawn) {
         Colours c = drawn == null || COLOURS.isEmpty() ? null : COLOURS.get(drawn);
         return c == null ? null : c.flow();
+    }
+
+    /** Whether a stack that came out of {@link #forRender} carries a dye of yours. */
+    public static boolean dyed(ItemStack drawn) {
+        Colours c = drawn == null || COLOURS.isEmpty() ? null : COLOURS.get(drawn);
+        return c != null && c.dyed();
+    }
+
+    /** Whether this stack came out of {@link #forRender} with something of yours on it. */
+    static boolean drawn(ItemStack stack) {
+        return stack != null && COLOURS.containsKey(stack);
+    }
+
+    /** Whether it is dyed or looks like something else, so a texture pack's own armour would hide that. */
+    static boolean restyled(ItemStack drawn) {
+        Colours c = drawn == null || COLOURS.isEmpty() ? null : COLOURS.get(drawn);
+        return c != null && (c.dyed() || c.look());
     }
 
     /** The repaint to draw a stack that came out of {@link #forRender} with, or null. */

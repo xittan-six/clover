@@ -109,7 +109,7 @@ public final class CustomizeScreen extends Screen {
     private final Picker picker = new Picker();
     private final Field dyeName;
     private Dyes.Dye dye;
-    private float listScroll;
+    private float listScroll, dyeScroll;
     private int stop;                              // the flow stop the picker edits
     private int dragStop = -1;
     private boolean draggingSpeed, draggingPicker;
@@ -169,6 +169,7 @@ public final class CustomizeScreen extends Screen {
         this.tab = usable(lastTab) ? lastTab : Tab.DYES;
         select(Dyes.get(lastDye) != null ? Dyes.get(lastDye) : Dyes.all().isEmpty() ? null : Dyes.all().get(0));
         syncHex();
+        place = openedWorn() > 0 ? openedWorn() : slot != null && dyeable() ? OPENED : ALL;
         // A drill has no leather, so its colour starts on its texture.
         if (hasItem && (lastTexture || !dyeable()) && paintable()) {
             texture = true;
@@ -219,7 +220,7 @@ public final class CustomizeScreen extends Screen {
         lastTab = t;
         if (t == Tab.DYES || t == Tab.NAME) bindPicker();
         else if (t == Tab.ITEM && texture) bindPaintPicker();
-        Customize.previewDye = null;
+        Customize.stopTrying();
         name.focused = hex.focused = dyeName.focused = lookSearch.focused = blockSearch.focused = nickField.focused = false;
         picker.typing = false;
     }
@@ -242,6 +243,11 @@ public final class CustomizeScreen extends Screen {
         ry = sy;
         rw = px + pw - EDGE - rx;
         rh = sh;
+        // On a small window the Dyes column is taller than the panel, and scrolls.
+        if (tab == Tab.DYES) {
+            dyeScroll = Math.max(0, Math.min(dyeScroll, coloursY() + coloursH() - ry - rh));
+            ry -= Math.round(dyeScroll);
+        }
     }
 
     private int footerY() { return py + ph - FOOTER + 9; }
@@ -695,15 +701,7 @@ public final class CustomizeScreen extends Screen {
 
     /** Puts a plain colour or a dye on the current target; the other is cleared. */
     private void setColour(Integer colour, String dyeId) {
-        Customize.Style st = style();
-        if (colourTarget == 0) {
-            st.dye = colour;
-            st.dyeId = dyeId;
-        } else {
-            st.glintColour = colour;
-            st.glintId = dyeId;
-            if ((colour != null || dyeId != null) && st.glint == Customize.Glint.OFF) st.glint = Customize.Glint.DEFAULT;
-        }
+        style().colour(colourTarget == 1, colour, dyeId);
         Customize.changed();
     }
 
@@ -1601,7 +1599,7 @@ public final class CustomizeScreen extends Screen {
         for (Dyes.Dye d : Dyes.all()) if (d.source().equals(source)) n++;
         return n;
     }
-    private static final int DYE_HEAD_H = 42, STRIP_H = 14, USE_H = 34;
+    private static final int STRIP_H = 14, NICK_H = 42, USE_H = 34;
 
     void select(Dyes.Dye d) {
         dye = d;
@@ -1616,13 +1614,20 @@ public final class CustomizeScreen extends Screen {
     private static final int SWAP_TOP = 32;
     private int listH() { return sh - SWAP_TOP - 6; }
     /** The Dyes column: the preview set on top, the library under it. */
-    private static final int SET_H = 150;
-    private int dyeTop() { return sy + SET_H; }
-    private int dyeListH() { return sh - SET_H - LIST_TOP - 6; }
+    private int setH() { return tab == Tab.DYES && sh < 280 ? Math.max(70, sh - 130) : 150; }
+    private int dyeTop() { return sy + setH(); }
+    private int dyeListH() { return sh - setH() - LIST_TOP - 6; }
     private int maxListScroll() { return Math.max(0, shownDyes().size() * ROW_H - dyeListH()); }
     private int newX() { return sx + sw - 10 - 46; }
 
-    private int coloursY() { return ry + DYE_HEAD_H + GAP; }
+    /** On a small window the right column drops its second lines so that everything still fits. */
+    private boolean compact() { return rh < 330; }
+    private int gap() { return compact() ? 5 : GAP; }
+    private int applyH() { return compact() ? 52 : 96; }
+    private int headY() { return ry + applyH() + gap(); }
+    private int headH() { return compact() ? 28 : 42; }
+    private int headPad() { return (headH() - 18) / 2; }
+    private int coloursY() { return tab == Tab.NAME ? ry + NICK_H + GAP : headY() + headH() + gap(); }
     private int pickerX() { return rx + 10; }
     private int pickerY() { return coloursY() + 28; }
     private int stripX() { return rx + 14; }
@@ -1630,7 +1635,6 @@ public final class CustomizeScreen extends Screen {
     private int stripY() { return pickerY() + Picker.H + 10; }
     private int stripFootY() { return stripY() + STRIP_H + 8; }
     private int coloursH() { return stripFootY() + 16 + 10 - coloursY(); }
-    private int useY() { return coloursY() + coloursH() + GAP; }
     private int sideX() { return pickerX() + Picker.W + 14; }
     private int sideW() { return rx + rw - 10 - sideX(); }
     private int stopX(Flow f, int i) {
@@ -1641,8 +1645,6 @@ public final class CustomizeScreen extends Screen {
     private void drawDyesTab(GuiGraphicsExtractor g, int mx, int my) {
         long now = System.currentTimeMillis();
         card(g, sx, sy, sw, sh, Theme.RADIUS);
-        // Wearing something dyeable: the figure is you, as you are. Otherwise a leather stand-in shows the dye.
-        Customize.previewDye = dye == null || wornDyeable() > 0 ? null : dye.id;
         drawSet(g, mx, my, now);
         g.nextStratum();
         // The library.
@@ -1698,38 +1700,42 @@ public final class CustomizeScreen extends Screen {
         if (shownDyes().isEmpty()) Draw.textCentered(g, font, "No dyes yet. Make one with + New.", sx + sw / 2, top + 20, Theme.dim());
 
         g.nextStratum();
+        g.enableScissor(rx - 4, sy, rx + rw + 4, sy + sh);
+        try {
+            drawDye(g, over(rx - 4, sy, rw + 8, sh, mx, my) ? mx : -1, my, now);
+        } finally {
+            g.disableScissor();
+        }
+    }
+
+    /** The right column: what to put the dye on, then the open dye and its colours. */
+    private void drawDye(GuiGraphicsExtractor g, int mx, int my, long now) {
+        drawApply(g, mx, my, now);
+        g.nextStratum();
+        int hy = headY();
         if (dye == null) {
-            card(g, rx, ry, rw, rh, Theme.RADIUS);
-            Draw.textCentered(g, font, "Pick a dye on the left, or make a new one.", rx + rw / 2, ry + rh / 2 - 4, Theme.dim());
+            card(g, rx, hy, rw, ry + rh - hy, Theme.RADIUS);
+            Draw.textCentered(g, font, "Pick a dye on the left, or make a new one.", rx + rw / 2, (hy + ry + rh) / 2 - 4, Theme.dim());
             return;
         }
         Flow f = dye.flow;
 
-        // Head: a leather piece wearing the dye as you edit it, the name, and the actions.
-        section(g, rx, ry, rw, DYE_HEAD_H, "");
-        ItemStack preview = new ItemStack(slot != null && dyeable() ? item.getItem() : Items.LEATHER_CHESTPLATE);
-        preview.set(DataComponents.DYED_COLOR, new DyedItemColor(f.at(now, .57f) & 0xFFFFFF));
-        Customize.bypass = true;
-        try {
-            g.pose().pushMatrix();
-            g.pose().translate(rx + 10, ry + 5);
-            g.pose().scale(2f, 2f);
-            g.item(preview, 0, 0);
-            g.pose().popMatrix();
-        } finally {
-            Customize.bypass = comparing;
-        }
+        // Head: the dye's colours, its name, and the actions.
+        section(g, rx, hy, rw, headH(), "");
+        int by = hy + headPad();
+        flowSwatch(g, f, rx + 10, by, 32, 18, now);
         int nx = rx + 50, bw = 64;
         int nw = rw - 50 - 10 - (bw + 4) * 2;
         if (dye.official) {
             // SkyBlock's own dye: shown as it is in game, copied to be changed.
-            Draw.text(g, font, dye.name, nx + 2, ry + 13, Theme.text());
-            Draw.text(g, font, "SkyBlock dye", nx + 2, ry + 25, Theme.dim());
-            button(g, "dup", "Make a copy to edit", rx + rw - 10 - 130, ry + 12, 130, 18, true, mx, my);
+            String about = compact() ? dye.name : "SkyBlock dye";
+            if (!compact()) Draw.text(g, font, dye.name, nx + 2, hy + 11, Theme.text());
+            Draw.text(g, font, Draw.fit(font, about, rw - 50 - 10 - copyW() - 6), nx + 2, compact() ? hy + 10 : hy + 23, compact() ? Theme.text() : Theme.dim());
+            button(g, "dup", copyLabel(), rx + rw - 10 - copyW(), by, copyW(), 18, true, mx, my);
         } else {
-            dyeName.draw(g, font, nx, ry + 12, nw, 18, "Name", mx, my);
-            button(g, "dup", "Duplicate", rx + rw - 10 - bw * 2 - 4, ry + 12, bw, 18, true, mx, my);
-            dangerButton(g, "del", "Delete", rx + rw - 10 - bw, ry + 12, bw, 18, mx, my);
+            dyeName.draw(g, font, nx, by, nw, 18, "Name", mx, my);
+            button(g, "dup", "Duplicate", rx + rw - 10 - bw * 2 - 4, by, bw, 18, true, mx, my);
+            dangerButton(g, "del", "Delete", rx + rw - 10 - bw, by, bw, 18, mx, my);
         }
 
         // Colours: the picker edits the selected stop; the bar below holds them all.
@@ -1747,33 +1753,204 @@ public final class CustomizeScreen extends Screen {
             g.nextStratum();
             Draw.roundedRect(g, rx + 4, pickerY() - 4, rw - 8, stripFootY() - pickerY() + 22, 6, Draw.alpha(Theme.bg(), .55f));
         }
+    }
 
-        // Use: put it on the item you opened this with.
-        if (hasItem) {
-            y = useY();
+    // The armour section: what the open dye goes on, and the button that puts it there.
+
+    private static final EquipmentSlot[] ARMOUR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+    private static final String[] PIECES = {"Helmet", "Chestplate", "Leggings", "Boots"};
+    private static final Item[] STAND_INS = {Items.LEATHER_HELMET, Items.LEATHER_CHESTPLATE, Items.LEATHER_LEGGINGS, Items.LEATHER_BOOTS};
+    private static final int ALL = 0, OPENED = 5, REMOVE_W = 58, APPLY_W = 70;
+
+    /** {@link #ALL}, 1 to 4 for a worn piece from the helmet down, or {@link #OPENED} for the item this was opened over. */
+    private int place = ALL;
+    /** The Apply button puts the dye on the glint rather than the leather. */
+    private boolean dyeGlint;
+
+    private ItemStack worn(int i) {
+        return minecraft.player == null ? ItemStack.EMPTY : minecraft.player.getItemBySlot(ARMOUR[i]);
+    }
+
+    /** The worn piece this was opened over, 1 to 4, or 0 when it is something else. */
+    private int openedWorn() {
+        if (hasItem) for (int i = 0; i < 4; i++)
+            if (Customize.unique(item) && Customize.key(item).equals(Customize.key(worn(i)))) return i + 1;
+        return 0;
+    }
+
+    private int places() { return hasItem && openedWorn() == 0 ? 6 : 5; }
+
+    private ItemStack at(int p) { return p == OPENED ? item : worn(p - 1); }
+
+    /** A glint goes on whatever the leather would, and on the opened item whatever it is. */
+    private boolean takes(int p) {
+        ItemStack s = at(p);
+        return !s.isEmpty() && (Customize.dyeableAsStyled(s) || p == OPENED && dyeGlint);
+    }
+
+    /** The places the Apply button would change now. */
+    private List<Integer> chosen() {
+        List<Integer> out = new ArrayList<>();
+        for (int p = 1; p < places(); p++) if ((place == p || place == ALL && p != OPENED) && takes(p)) out.add(p);
+        return out;
+    }
+
+    /** What a place wears on the chosen part: a dye's name, a colour, or null for its own. */
+    private String wears(int p) {
+        Customize.Style st = Customize.style(at(p));
+        return st == null ? null : colourName(st, dyeGlint ? 1 : 0);
+    }
+
+    private boolean applied(int p) {
+        Customize.Style st = Customize.style(at(p));
+        return st != null && dye != null && dye.id.equals(dyeGlint ? st.glintId : st.dyeId);
+    }
+
+    private int placeW() { return (rw - 20 - (places() - 1) * 4) / places(); }
+    private int placeX(int p) { return rx + 10 + p * (placeW() + 4); }
+    private int placeY() { return ry + 24; }
+    private int placeH() { return compact() ? 22 : 44; }
+    private int applyY() { return compact() ? ry + 4 : placeY() + placeH() + 6; }
+    private int applyX() { return rx + rw - 10 - APPLY_W; }
+    private int removeX() { return applyX() - 4 - REMOVE_W; }
+    private int partW() { return compact() ? 72 : 110; }
+    private int partX() { return compact() ? removeX() - 6 - partW() : rx + rw - 10 - partW(); }
+    private String copyLabel() { return rw < 330 ? "Copy to edit" : "Make a copy to edit"; }
+    private int copyW() { return font.width(copyLabel()) + 20; }
+
+    private void drawApply(GuiGraphicsExtractor g, int mx, int my, long now) {
+        if (place >= places()) place = ALL;
+        section(g, rx, ry, rw, applyH(), "");
+        Draw.text(g, font, Draw.fit(font, dye == null || compact() ? "Your armour" : "Put " + dye.name + " on", partX() - rx - 16),
+                rx + 10, ry + 9, Theme.text());
+        segmented(g, "part", partX(), ry + 5, partW(), 16, new String[]{"Dye", "Glint"}, dyeGlint ? 1 : 0, 0b11, mx, my);
+
+        int w = placeW(), y = placeY(), h = placeH();
+        boolean wide = w >= 44 && !compact();
+        for (int p = 0; p < places(); p++) {
+            int x = placeX(p);
+            boolean on = p == place, can = p == ALL || takes(p);
+            float t = anim("place" + p).to(on ? 1 : over(x, y, w, h, mx, my) ? .4f : 0, Theme.EASE_FAST);
+            Draw.roundedRect(g, x, y, w, h, 6, Draw.lerp(Theme.surface(), Draw.alpha(Theme.accent(), .26f), t));
+            if (on) Draw.roundedRing(g, x, y, w, h, 6, Theme.accent());
+            int ink = can ? Draw.lerp(Theme.muted(), Theme.text(), t) : Theme.dim();
+            if (p == ALL) {
+                Draw.textCentered(g, font, "All", x + w / 2, wide ? y + 11 : y + (h - 8) / 2, ink);
+                if (wide) Draw.textCentered(g, font, Draw.fit(font, "4 pieces", w - 6), x + w / 2, y + 23, Theme.dim());
+                continue;
+            }
+            ItemStack s = at(p);
             g.nextStratum();
-            section(g, rx, y, rw, USE_H, "Use on this item");
-            Customize.Style st = Customize.style(item);
-            boolean onLeather = st != null && dye.id.equals(st.dyeId), onGlint = st != null && dye.id.equals(st.glintId);
-            int ux = rx + rw - 10 - 70;
-            toggleButton(g, "useGlint", "Glint", ux, y + 8, 70, 18, onGlint, true, mx, my);
-            toggleButton(g, "useLeather", "Leather", ux - 74, y + 8, 70, 18, onLeather, dyeable(), mx, my);
+            if (!s.isEmpty()) g.item(s, x + w / 2 - 8, y + 3);
+            g.nextStratum();
+            if (!can && !s.isEmpty()) Draw.roundedRect(g, x + w / 2 - 9, y + 2, 18, 18, 4, Draw.alpha(Theme.bg(), .5f));
+            if (wide) Draw.textCentered(g, font, Draw.fit(font, p == OPENED ? "This item" : PIECES[p - 1], w - 4), x + w / 2, y + 22, ink);
+            else if (s.isEmpty()) Draw.textCentered(g, font, "-", x + w / 2, y + (h - 8) / 2, Theme.dim());
+            // The dye it has on now, as a strip along the bottom.
+            Customize.Style st = s.isEmpty() ? null : Customize.style(s);
+            Flow f = st == null ? null : dyeGlint ? st.glintFlow() : st.dyeFlow();
+            int by = y + h - (wide ? 10 : 4), bh = wide ? 6 : 3;
+            if (f != null) for (int k = 0; k < w - 12; k += 2) Draw.rect(g, x + 6 + k, by, Math.min(2, w - 12 - k), bh, f.cycle(k / (float) (w - 12)));
+            else if (wears(p) != null) Draw.rect(g, x + 6, by, w - 12, bh, dyeGlint ? st.glintAt(now) : st.dyeAt(now, .5f));
+            else if (wide) Draw.rect(g, x + 6, by, w - 12, bh, Draw.alpha(Theme.text(), can ? .08f : .03f));
+        }
+        g.nextStratum();
+        List<Integer> chosen = chosen();
+        if (!compact()) Draw.text(g, font, Draw.fit(font, placeNote(chosen), removeX() - rx - 18), rx + 10, applyY() + 5, Theme.dim());
+        boolean any = chosen.stream().anyMatch(p -> wears(p) != null);
+        button(g, "takeOff", "Remove", removeX(), applyY(), REMOVE_W, 18, any, mx, my);
+        boolean done = !chosen.isEmpty() && chosen.stream().allMatch(this::applied);
+        boolean ready = dye != null && !chosen.isEmpty() && !done;
+        float t = anim("apply").to(ready ? over(applyX(), applyY(), APPLY_W, 18, mx, my) ? 1 : .8f : 0, Theme.EASE_FAST);
+        Draw.roundedRect(g, applyX(), applyY(), APPLY_W, 18, 9, Draw.lerp(Theme.surface(), Draw.lerp(Theme.accent(), 0xFFFFFFFF, Math.max(0, t - .8f)), Math.min(1, t * 1.25f)));
+        Draw.textCentered(g, font, done ? "Applied" : "Apply", applyX() + APPLY_W / 2, applyY() + 5, ready ? Theme.bg() : Theme.dim());
+    }
+
+    /** One line on what is chosen: what it wears, or why it can't be dyed. */
+    private String placeNote(List<Integer> chosen) {
+        if (place != ALL) {
+            if (at(place).isEmpty()) return "You aren't wearing any " + PIECES[place - 1].toLowerCase(Locale.ROOT);
+            if (chosen.isEmpty()) return place == OPENED ? "This item can't be dyed" : "This piece can't be dyed";
+            String has = wears(place);
+            return has == null ? dyeGlint ? "Its own glint" : "Its own colour" : "Wearing " + has;
+        }
+        if (chosen.isEmpty()) {
+            for (int i = 0; i < 4; i++) if (!worn(i).isEmpty()) return "None of your armour can be dyed";
+            return "Put some armour on to dye it";
+        }
+        java.util.Set<String> has = new java.util.HashSet<>();
+        for (int p : chosen) has.add(String.valueOf(wears(p)));
+        String each = has.size() > 1 ? "different dyes" : has.contains("null") ? "no dye yet" : "all " + has.iterator().next();
+        return chosen.size() + (chosen.size() == 1 ? " piece, " : " pieces, ") + (chosen.size() == 1 ? each.replace("all ", "") : each);
+    }
+
+    private boolean clickApply(int mx, int my) {
+        int part = segmentAt(partX(), ry + 5, partW(), 16, 2, mx, my);
+        if (part >= 0) {
+            dyeGlint = part == 1;
+            return true;
+        }
+        for (int p = 0; p < places(); p++) if (over(placeX(p), placeY(), placeW(), placeH(), mx, my)) {
+            place = p;
+            return true;
+        }
+        if (over(applyX(), applyY(), APPLY_W, 18, mx, my)) {
+            if (dye != null) put(dye);
+            return true;
+        }
+        if (over(removeX(), applyY(), REMOVE_W, 18, mx, my)) {
+            put(null);
+            return true;
+        }
+        return false;
+    }
+
+    /** Puts a dye on the chosen pieces, or takes theirs off, saved straight away. */
+    private void put(Dyes.Dye d) {
+        List<Integer> to = chosen();
+        if (to.isEmpty()) {
+            note(placeNote(to));
+            return;
+        }
+        for (int p : to) Customize.edit(at(p)).colour(dyeGlint, null, d == null ? null : d.id);
+        Customize.changed();
+        Customize.save();
+        syncHex();
+        String where = to.size() > 1 ? to.size() + " pieces" : to.get(0) == OPENED ? "this item" : "your " + PIECES[to.get(0) - 1].toLowerCase(Locale.ROOT);
+        note(d == null ? "Removed from " + where : d.name + " on " + where);
+    }
+
+    /** The chosen pieces on the figure wear the open dye before it is applied. */
+    private void tryOn(HumanoidRenderState state) {
+        if (dye == null) return;
+        boolean bare = true;
+        for (int i = 0; i < 4; i++) bare &= worn(i).isEmpty();
+        for (int i = 0; i < 4; i++) {
+            ItemStack s = null;
+            if (place == OPENED && slot == ARMOUR[i] && takes(OPENED)) s = item;
+            else if ((place == ALL || place == i + 1) && takes(i + 1)) s = worn(i);
+            // With no armour on, a leather set shows what the dye would look like.
+            else if (bare && place == ALL && !dyeGlint) s = new ItemStack(STAND_INS[i]);
+            if (s == null) continue;
+            ItemStack piece = Customize.tryOn(s, PIECES[i], dye.id, dyeGlint);
+            switch (ARMOUR[i]) {
+                case HEAD -> { if (state.wornHeadType == null) state.headEquipment = piece; }
+                case CHEST -> state.chestEquipment = piece;
+                case LEGS -> state.legsEquipment = piece;
+                default -> state.feetEquipment = piece;
+            }
         }
     }
 
-    private final ItemStack[] previewSet = {
-            Customize.previewPiece(Items.LEATHER_HELMET), Customize.previewPiece(Items.LEATHER_CHESTPLATE),
-            Customize.previewPiece(Items.LEATHER_LEGGINGS), Customize.previewPiece(Items.LEATHER_BOOTS)};
-
     /**
-     * You, in a full leather set wearing the open dye, turning toward the mouse. A dye is
-     * mostly worn as a set, and how it flows up the body only shows on one.
+     * You, in your own armour, trying the open dye on the chosen pieces and turning toward the
+     * mouse. How a dye flows up the body only shows on a worn set.
      */
     private void drawSet(GuiGraphicsExtractor g, int mx, int my, long now) {
         if (minecraft.player == null) return;
         boolean named = tab == Tab.NAME;
         // On Name the figure sits lower, under its nametag.
-        int top = sy + (named ? 30 : 6), bottom = sy + SET_H - 4;
+        int top = sy + (named ? 30 : 6), bottom = sy + setH() - 4;
         // The floor glow, in the dye's colour (or the nick's).
         if (named || dye != null) {
             int c = named ? Nick.colour(0, 1, now) : dye.flow.at(now, .5f);
@@ -1786,15 +1963,8 @@ public final class CustomizeScreen extends Screen {
             state.outlineColor = 0;
             state.nameTag = null;
             state.lightCoords = 0xF000F0;
-            // A head you wear (most SkyBlock helmets are heads) stays on: the head layer draws it
-            // from what the player has on, so a leather cap here went on inside it.
-            if (!named && wornDyeable() == 0) {
-                if (state.wornHeadType == null) state.headEquipment = previewSet[0];
-                state.chestEquipment = previewSet[1];
-                state.legsEquipment = previewSet[2];
-                state.feetEquipment = previewSet[3];
-            }
-            boolean hot = over(sx, sy, sw, SET_H, mx, my);
+            if (!named) tryOn(state);
+            boolean hot = over(sx, sy, sw, setH(), mx, my);
             float turn = hot ? (sx + sw / 2f - mx) / (sw / 2f) * 70f : (float) Math.sin(now / 1600.0) * 30f;
             float yaw = anim("setTurn").to(turn, 6f);
             state.bodyRot = 180f + yaw;
@@ -1808,36 +1978,8 @@ public final class CustomizeScreen extends Screen {
                     new Quaternionf().rotateZ((float) Math.PI), new Quaternionf(), sx + 2, top, sx + sw - 2, bottom);
         }
         g.nextStratum();
-        if (!named && dye != null && over(sx, sy, sw, SET_H - 26, mx, my))
-            Draw.text(g, font, dye.official ? "Copy this dye to pick colours" : "Click to pick a colour", sx + 10, sy + SET_H - 20, Theme.muted());
-    }
-
-    private static final EquipmentSlot[] ARMOUR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-
-    /** How many of the pieces you have on can take a dye. */
-    private int wornDyeable() {
-        if (minecraft.player == null) return 0;
-        int n = 0;
-        for (EquipmentSlot e : ARMOUR) if (Customize.dyeableAsStyled(minecraft.player.getItemBySlot(e))) n++;
-        return n;
-    }
-
-    /** The dye on every dyeable piece you are wearing, saved straight away. */
-    private void wear(Dyes.Dye d) {
-        if (minecraft.player == null) return;
-        int n = 0;
-        for (EquipmentSlot e : ARMOUR) {
-            ItemStack worn = minecraft.player.getItemBySlot(e);
-            if (!Customize.dyeableAsStyled(worn)) continue;
-            Customize.Style st = Customize.edit(worn);
-            st.dye = null;
-            st.dyeId = d.id;
-            n++;
-        }
-        if (n == 0) return;
-        Customize.changed();
-        Customize.save();
-        note(d.name + (n == 1 ? " on 1 piece" : " on " + n + " pieces"));
+        if (!named && dye != null && over(sx, sy, sw, setH() - 26, mx, my))
+            Draw.text(g, font, dye.official ? "Copy this dye to pick colours" : "Click to pick a colour", sx + 10, sy + setH() - 20, Theme.muted());
     }
 
     private void deleteDye(Dyes.Dye d) {
@@ -1846,7 +1988,8 @@ public final class CustomizeScreen extends Screen {
         Dyes.remove(d);
         if (d == dye) {
             List<Dyes.Dye> all = shownDyes();
-            select(all.isEmpty() ? null : all.get(Math.min(at, all.size() - 1)));
+            // Hidden by the filter, it is not in the list and has no neighbour to move to.
+            select(all.isEmpty() ? null : all.get(Math.max(0, Math.min(at, all.size() - 1))));
         }
         note(gone + " deleted");
     }
@@ -2024,7 +2167,7 @@ public final class CustomizeScreen extends Screen {
     }
 
     private boolean clickDyesTab(int mx, int my, int button) {
-        if (dye != null && button == InputConstants.MOUSE_BUTTON_LEFT && over(sx, sy, sw, SET_H - 26, mx, my)) {
+        if (dye != null && button == InputConstants.MOUSE_BUTTON_LEFT && over(sx, sy, sw, setH() - 26, mx, my)) {
             pickFromScreen();
             return true;
         }
@@ -2053,38 +2196,37 @@ public final class CustomizeScreen extends Screen {
                 return true;
             }
             select(d);
-            // Picking a dye is wearing it: what the figure shows is what you have.
-            wear(d);
             return true;
         }
+        if (!over(rx - 4, sy, rw + 8, sh, mx, my)) return false;
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && clickApply(mx, my)) return true;
         if (dye == null) return false;
         Flow f = dye.flow;
-        int bw = 64;
+        int bw = 64, by = headY() + headPad();
         if (dye.official) {
-            if (over(rx + rw - 10 - 130, ry + 12, 130, 18, mx, my)) {
+            if (over(rx + rw - 10 - copyW(), by, copyW(), 18, mx, my)) {
                 Dyes.Dye copy = Dyes.duplicate(dye);
                 copy.name = Dyes.freeName(dye.name);
                 select(copy);
                 note("Copied, now yours to edit");
                 return true;
             }
-            return clickUse(mx, my);
+            return false;
         }
-        if (over(rx + 50, ry + 12, rw - 50 - 10 - (bw + 4) * 2, 18, mx, my)) {
+        if (over(rx + 50, by, rw - 50 - 10 - (bw + 4) * 2, 18, mx, my)) {
             dyeName.clickAt(font, rx + 50, mx);
             return true;
         }
-        if (over(rx + rw - 10 - bw * 2 - 4, ry + 12, bw, 18, mx, my)) {
+        if (over(rx + rw - 10 - bw * 2 - 4, by, bw, 18, mx, my)) {
             select(Dyes.duplicate(dye));
             note("Duplicated");
             return true;
         }
-        if (over(rx + rw - 10 - bw, ry + 12, bw, 18, mx, my)) {
+        if (over(rx + rw - 10 - bw, by, bw, 18, mx, my)) {
             deleteDye(dye);
             return true;
         }
-        if (button == InputConstants.MOUSE_BUTTON_RIGHT) return clickColours(f, mx, my, button);
-        return clickColours(f, mx, my, button) || clickUse(mx, my);
+        return clickColours(f, mx, my, button);
     }
 
     /** The picker, the motion controls and the bar, shared by Dyes and Name. */
@@ -2149,39 +2291,17 @@ public final class CustomizeScreen extends Screen {
         return false;
     }
 
-    /** "Use on this item": the open dye on the leather or the glint, a second click takes it off. */
-    private boolean clickUse(int mx, int my) {
-        if (hasItem) {
-            int uy = useY() + 8, ux = rx + rw - 10 - 70;
-            int was = colourTarget;
-            if (over(ux, uy, 70, 18, mx, my)) {
-                colourTarget = 1;
-                Customize.Style st = Customize.style(item);
-                setColour(null, st != null && dye.id.equals(st.glintId) ? null : dye.id);
-                colourTarget = was;
-                return true;
-            }
-            if (dyeable() && over(ux - 74, uy, 70, 18, mx, my)) {
-                colourTarget = 0;
-                Customize.Style st = Customize.style(item);
-                setColour(null, st != null && dye.id.equals(st.dyeId) ? null : dye.id);
-                colourTarget = was;
-                return true;
-            }
-        }
-        return false;
-    }
-
     // ── name tab ─────────────────────────────────────────────────────────────
 
     private static final int NICK_ON_W = 54, STYLE_W = 20, KEEP_W = 76, SWATCH_H = 14, CHIP_PITCH = 20, SAVE_W = 44;
     private static final String[] STYLE_LABELS = {"B", "I", "U", "S"};
 
     private int nickFieldW() { return rw - 44 - 10 - NICK_ON_W - 6; }
-    private int savedTop() { return sy + SET_H + 86; }
+    private int savedTop() { return sy + setH() + 86; }
     private int chipW() { return (sw - 20 - 6 * 3) / 4; }
     private int savedFit() { return Math.max(0, (sy + sh - 18 - savedTop()) / CHIP_PITCH) * 4; }
-    private int savedHeadY() { return sy + SET_H + 66; }
+    private int savedHeadY() { return sy + setH() + 66; }
+    private int useY() { return coloursY() + coloursH() + GAP; }
     private int tagY() { return useY() + USE_H + GAP; }
 
     /**
@@ -2221,7 +2341,7 @@ public final class CustomizeScreen extends Screen {
             Draw.roundedRect(g, cx - tw / 2 - 4, sy + 11, tw + 8, 13, 3, 0x55000000);
             g.text(font, me, cx - tw / 2, sy + 14, 0xFFFFFFFF, false);
 
-            int y = sy + SET_H;
+            int y = sy + setH();
             g.nextStratum();
             Draw.rect(g, sx + 8, y - 1, sw - 16, 1, Theme.hair());
             Draw.text(g, font, "Preview", sx + 10, y + 10, Theme.text());
@@ -2256,7 +2376,7 @@ public final class CustomizeScreen extends Screen {
             Draw.text(g, font, "Click to use, right-click to remove", sx + 10, sy + sh - 14, Theme.dim());
 
         // Head: your face, the nick, and the switch.
-        section(g, rx, ry, rw, DYE_HEAD_H, "");
+        section(g, rx, ry, rw, NICK_H, "");
         if (minecraft.player != null)
             net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g, minecraft.player.getSkin(), rx + 10, ry + 9, 24);
         // The field shows what you typed, even when that holds your own name.
@@ -2646,8 +2766,12 @@ public final class CustomizeScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         layout();
         int mx = (int) mouseX, my = (int) mouseY;
-        if (tab == Tab.DYES && over(sx, dyeTop(), sw, sh - SET_H, mx, my)) {
+        if (tab == Tab.DYES && over(sx, dyeTop(), sw, sh - setH(), mx, my)) {
             listScroll = Math.max(0, Math.min(maxListScroll(), listScroll - (float) scrollY * ROW_H));
+            return true;
+        }
+        if (tab == Tab.DYES && over(rx, sy, rw, sh, mx, my)) {
+            dyeScroll = Math.max(0, dyeScroll - (float) scrollY * ROW_H);
             return true;
         }
         if (tab == Tab.BLOCKS && over(sx, sy, sw, sh, mx, my)) {
@@ -2729,7 +2853,7 @@ public final class CustomizeScreen extends Screen {
         Nick.save();
         savePaint();
         Customize.bypass = false;
-        Customize.previewDye = null;
+        Customize.stopTrying();
         Customize.changed();
         Customize.save();
     }

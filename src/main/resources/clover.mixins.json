@@ -27,6 +27,7 @@
 		"SwingSpeedMixin",
 		"BlockSwapMixin",
 		"EquipmentCustomizeMixin",
+		"PackArmourMixin",
 		"FlowDrawMixin",
 		"FlowSubmitMixin",
 		"GlintDrawMixin",
