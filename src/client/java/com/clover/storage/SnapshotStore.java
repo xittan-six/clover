@@ -74,6 +74,9 @@ public final class SnapshotStore {
     /** As the tab list last named it, and as it was when the pages in memory were loaded. */
     private static String profile = "", loadedProfile = "";
 
+    /** The SkyBlock profile being played, or "" until the tab list names it. */
+    public static String profile() { return profile; }
+
     private static void readProfile() {
         for (String line : SkyBlock.tab()) {
             Matcher m = PROFILE.matcher(line.trim());

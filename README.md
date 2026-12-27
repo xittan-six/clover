@@ -14,6 +14,7 @@ Minecraft 26.3, Fabric Loader 0.20.1+, Fabric API 0.170.0+ and Java 25.
 ## Controls
 - Right Shift opens the menu (rebindable in Controls)
 - `/clover` opens it too
+- `/clover recipes` opens the recipe browser; set a Recipe key in its settings to open it over any item
 - With Toggle Sprint on (under General), the game's sprint key switches sprinting on and off
 
 ## Your data
@@ -34,6 +35,11 @@ the server about the players near you by their account id. Your nickname is
 sent too, unless you turn that off under Visual, Name Colours, where you can also hide other players'
 nicknames. The names you type for items and your block swaps are never sent. Two switches under Visual,
 Item Customizer turn all sending and seeing off. Turning sending off also removes your looks from the server.
+
+## Recipes
+Every crafting and forge recipe, with a search. Star items to keep their materials on your screen, with how
+much of each you carry and have in your sacks. Hypixel only shows what a sack holds when you open it, so open
+each one once. After that Clover follows the [Sacks] lines in chat. The counts stay in `config/clover/`.
 
 ## Hypixel Pack Off
 A switch under Visual that hides Hypixel's own texture pack. The pack still loads, underneath the game's

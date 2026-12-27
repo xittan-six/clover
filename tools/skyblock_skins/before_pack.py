@@ -78,4 +78,5 @@ def main(snapshots):
     print(len(out), "items,", sum(len(v) >= 32 for v in out.values()), "heads")
 
 
-main(sys.argv[1:])
+if __name__ == "__main__":
+    main(sys.argv[1:])

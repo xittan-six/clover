@@ -52,6 +52,7 @@ public final class FeatureCatalog {
         c.single("storage.view", "Inventory");
         c.single("storage.preview", "Inventory");
         c.single("inventory.slotLock", "Inventory");
+        c.single("inventory.recipes", "Inventory");
         c.single("visual.rarity", "Inventory");
         c.single("qol.auctionTotal", "Inventory");
         c.single("alerts", "Chat & Alerts");

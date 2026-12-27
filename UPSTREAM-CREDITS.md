@@ -9,9 +9,9 @@ Bundled component notices for the Lucide and navigation icons remain beside the
 icons in `src/main/resources/assets/clover/textures/gui`. Do not remove those
 notices when redistributing.
 
-The customizer's list of SkyBlock head skins (`clover_skins/skyblock_skins.json`) and its
-list of what items looked like before Hypixel's texture pack (`clover_skins/before_pack.json`) are from
-NotEnoughUpdates-REPO. Its dyes (`clover_skins/skyblock_dyes.json`) and animated heads, which are
+The customizer's list of SkyBlock head skins (`clover_skins/skyblock_skins.json`), its
+list of what items looked like before Hypixel's texture pack (`clover_skins/before_pack.json`), and the recipe browser's
+recipes (`clover_recipes/recipes.json`) are from NotEnoughUpdates-REPO. Its dyes (`clover_skins/skyblock_dyes.json`) and animated heads, which are
 downloaded while you play, are from meowdding-repo (https://github.com/meowdding/meowdding-repo). Both are
 under the MIT License; see `LICENSES/NotEnoughUpdates-REPO-MIT.txt` and `LICENSES/meowdding-repo-MIT.txt`.
 Which skins are variants of each other (`clover_skins/skin_variants.json`) is from the Hypixel SkyBlock

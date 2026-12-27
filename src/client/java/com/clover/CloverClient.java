@@ -138,6 +138,7 @@ public class CloverClient implements ClientModInitializer {
             registry.add(com.clover.storage.StorageView.module());
             registry.add(StoragePreview.module());
             registry.add(SlotLock.module());
+            registry.add(com.clover.craft.RecipeHud.module());
             registry.add(AuctionTotal.module());
             registry.add(Alerts.module());
             registry.add(DropAlerts.module());
@@ -183,6 +184,7 @@ public class CloverClient implements ClientModInitializer {
         com.clover.ui.Calculator.init();
         StoragePreview.init();
         SlotLock.init();
+        com.clover.craft.RecipeHud.init();
         Alerts.init();
         DropAlerts.init();
         CopyChat.init();
@@ -203,7 +205,10 @@ public class CloverClient implements ClientModInitializer {
                     Minecraft mc = Minecraft.getInstance();
                     mc.schedule(() -> open(mc));
                     return 1;
-                }).then(ClientCommands.literal("alert").then(ClientCommands.argument("words", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c -> {
+                }).then(ClientCommands.literal("recipes").executes(c -> {
+                    Minecraft.getInstance().schedule(com.clover.craft.RecipeHud::open);
+                    return 1;
+                })).then(ClientCommands.literal("alert").then(ClientCommands.argument("words", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c -> {
                     c.getSource().sendFeedback(net.minecraft.network.chat.Component.literal(
                             com.clover.hud.ChatAlerts.add(com.mojang.brigadier.arguments.StringArgumentType.getString(c, "words"))));
                     return 1;
@@ -214,7 +219,7 @@ public class CloverClient implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             // The game only hears letters while one of its own text boxes has focus. These draw their own.
             if (menu(screen) || screen instanceof HudPlacementScreen || screen instanceof com.clover.ui.SlotScreen
-                    || screen instanceof com.clover.custom.CustomizeScreen)
+                    || screen instanceof com.clover.custom.CustomizeScreen || screen instanceof com.clover.ui.RecipeScreen)
                 client.onTextInputFocusChange(screen, true);
             if (menu(screen) || screen instanceof HudPlacementScreen)
                 ScreenEvents.remove(screen).register(s -> Config.save(registry()));

@@ -80,7 +80,7 @@ final class MenuIcons {
             case "qol.auctionTotal", "hud.powder", "hud.scoreboard" -> CHART;
             case "chat.drops" -> STAR;
             case "alerts" -> BELL;
-            case "hud.commissions" -> SCROLL;
+            case "hud.commissions", "inventory.recipes" -> SCROLL;
             case "inventory.style" -> PALETTE;
             case "hud.forge" -> WRENCH;
             default -> index(module.category());

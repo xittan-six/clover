@@ -135,6 +135,11 @@ public final class Looks {
 
     private static final Map<String, ResolvableProfile> PROFILES = new HashMap<>();
 
+    /** A head profile from the code of its skin. */
+    public static ResolvableProfile head(String hash) {
+        return profile(SkullAnims.texture(hash));
+    }
+
     /** A head profile for a texture; the same texture always gets the same uuid, so its skin is fetched once. */
     public static ResolvableProfile profile(String texture) {
         return PROFILES.computeIfAbsent(texture, t -> {

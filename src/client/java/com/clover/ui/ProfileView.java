@@ -28,7 +28,8 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
-            new Release("v0.17.0", "Toggle Sprint", List.of(
+            new Release("v0.17.0", "Recipes and Toggle Sprint", List.of(
+                    "Look up any recipe with /clover recipes, and star items to see what you still need on screen",
                     "Toggle Sprint, under General: press your sprint key once to keep sprinting")),
             new Release("v0.16.0", "Nicknames and the Hypixel pack", List.of(
                     "Clover players see each other's nicknames, not only the colours",

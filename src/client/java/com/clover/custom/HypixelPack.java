@@ -115,7 +115,7 @@ public final class HypixelPack {
     }
 
     /** The stack with its look from before the pack, or null when it never had one. */
-    private static ItemStack plain(ItemStack stack) {
+    public static ItemStack plain(ItemStack stack) {
         String look = before().get(Customize.skyBlockId(stack));
         if (look == null) {
             // Hypixel sends paper for whatever has no item of its own in the game, and paper says nothing.
