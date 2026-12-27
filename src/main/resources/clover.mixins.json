@@ -30,6 +30,8 @@
 		"PackArmourMixin",
 		"PackOrderMixin",
 		"ServerPackMixin",
+		"SprintInputMixin",
+		"SprintPressMixin",
 		"TooltipStyleMixin",
 		"FlowDrawMixin",
 		"FlowSubmitMixin",

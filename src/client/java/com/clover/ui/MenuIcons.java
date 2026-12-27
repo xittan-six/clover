@@ -76,7 +76,7 @@ final class MenuIcons {
             case "hud.inventoryPreview", "visual.fullbright", "visual.noFog" -> EYE;
             case "qol.commands", "inventory.slotLock", "inventory.keyProfiles" -> KEYBOARD;
             case "visual.camera", "visual.etherwarp" -> CROSSHAIR;
-            case "visual.animations" -> PLAY;
+            case "visual.animations", "qol.toggleSprint" -> PLAY;
             case "qol.auctionTotal", "hud.powder", "hud.scoreboard" -> CHART;
             case "chat.drops" -> STAR;
             case "alerts" -> BELL;

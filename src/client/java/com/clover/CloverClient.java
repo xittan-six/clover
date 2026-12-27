@@ -129,6 +129,7 @@ public class CloverClient implements ClientModInitializer {
             registry.add(com.clover.custom.Customize.module());
             registry.add(com.clover.custom.Nick.module());
             registry.add(CommandBinds.module());
+            registry.add(com.clover.qol.ToggleSprint.module());
             registry.add(com.clover.update.Updater.module());
             registry.add(RarityOutline.module());
             registry.add(com.clover.visual.InventoryStyle.module());
@@ -169,6 +170,7 @@ public class CloverClient implements ClientModInitializer {
         ArmorHud.init();
         PetHud.init();
         Cooldowns.init();
+        com.clover.qol.ToggleSprint.init();
         InventoryPreview.init();
         DamageNumbers.init();
         Etherwarp.init();

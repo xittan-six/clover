@@ -14,6 +14,7 @@ Minecraft 26.3, Fabric Loader 0.20.1+, Fabric API 0.170.0+ and Java 25.
 ## Controls
 - Right Shift opens the menu (rebindable in Controls)
 - `/clover` opens it too
+- With Toggle Sprint on (under General), the game's sprint key switches sprinting on and off
 
 ## Your data
 Settings are kept in `config/clover.properties`. The Profile page counts play time from the
