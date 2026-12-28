@@ -28,7 +28,8 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
-            new Release("v0.20.3", "Minecraft particles", List.of(
+            new Release("v0.20.3", "Page names and Minecraft particles", List.of(
+                    "Rename ender chest pages and backpacks in the Storage Screen: click the pencil by a page's name",
                     "A button on the Runes tab makes every rune out of Minecraft's own particles")),
             new Release("v0.20.2", "Rune Apply button", List.of(
                     "Click a rune to try it, then press Apply to put it on",

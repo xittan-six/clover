@@ -21,6 +21,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -30,6 +31,7 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
@@ -56,6 +58,9 @@ public final class StorageView {
     private static final int UNSEEN_ROWS = 3;
     /** Hypixel's own row of buttons, along the top of every page. */
     private static final int BUTTONS = 9;
+    private static final int PEN = 13, NAME_LENGTH = 32;
+    /** A pencil, a unit to a mark. */
+    private static final String[] PENCIL = {".....#.", "....###", "...#.#.", "..###..", ".###...", "###....", "##....."};
     private static final int AWAY = -10_000;
     private static final long OPENING_MS = 3_000, AGAIN_MS = 400, SAME_VISIT_MS = 1_500;
 
@@ -76,6 +81,11 @@ public final class StorageView {
     private static double[] mouse;
     /** The pages the Storage menu listed when it was last seen, and any opened since. */
     private static final TreeSet<Integer> known = new TreeSet<>();
+    /** What the player calls their pages, by page. The rest go by Hypixel's own names. */
+    private static final Map<Integer, String> names = new TreeMap<>();
+    /** The page being renamed, or -1, and what has been typed for it. */
+    private static int naming = -1;
+    private static String draft = "";
     private static Chrome.Transition entrance = new Chrome.Transition(false);
 
     // ── the window being shown ────────────────────────────────────────────────
@@ -85,9 +95,11 @@ public final class StorageView {
     private static Layout layout;
     private static boolean pressed, dragging;
     private static int grab;
-    private static final Map<Integer, Anim> hovers = new HashMap<>(), lit = new HashMap<>();
+    private static final Map<Integer, Anim> hovers = new HashMap<>(), lit = new HashMap<>(), pens = new HashMap<>(), penHots = new HashMap<>();
     private static final Anim searchHot = new Anim(0), searchFocus = new Anim(0), barHot = new Anim(0), buttonHot = new Anim(0);
-    private static final Draw.Caret caret = new Draw.Caret();
+    private static final Draw.Caret caret = new Draw.Caret(), nameCaret = new Draw.Caret();
+    /** Where each page's pencil was last drawn: just after its name, however long that is. */
+    private static final Map<Integer, Integer> penAt = new HashMap<>();
 
     private record Card(int page, int x, int y, int rows, PageSnapshot seen) {
         int height() { return CARD_HEAD + rows * CELL + 1 + INSET; }
@@ -110,6 +122,8 @@ public final class StorageView {
                 () -> enabled, v -> { enabled = v; if (!v && owner != null) restore(owner); }, List.of(
                 new Setting.Note("How to use it", () -> "Open your storage, an ender chest page or a backpack. Click any page to open it, scroll for more, and search to "
                         + "see only the pages with a match. Hypixel only shows what is in a page once you open it, so open each one once."),
+                new Setting.Note("Rename a page", () -> "Point at a page and click the pencil beside its name, or right-click the name. Enter keeps what you typed and Escape does not. "
+                        + "Leave it empty to go back to Hypixel's name."),
                 new Setting.Slider("Most columns", "How many pages side by side, if they fit.", 2, 5, 1, () -> columns, v -> columns = v, ""),
                 new Setting.Slider("Darken the world", "How dark it gets behind the storage.", 0, 100, 5, () -> dark, v -> dark = v, "%"),
                 new Setting.Toggle("Keep the mouse in place", "The mouse stays where it was when you change pages.", () -> keepMouse, v -> keepMouse = v)));
@@ -117,6 +131,14 @@ public final class StorageView {
 
     static boolean enabled() { return enabled; }
     static TreeSet<Integer> known() { return known; }
+    static Map<Integer, String> names() { return names; }
+
+    /** Another profile or server, whose pages are other pages. */
+    static void forget() {
+        known.clear();
+        names.clear();
+        naming = -1;
+    }
 
     // ── taking over a window ──────────────────────────────────────────────────
 
@@ -135,6 +157,7 @@ public final class StorageView {
                 query = "";
                 entrance = new Chrome.Transition();
             }
+            rename(mc, s, -1);
             type(mc, s, false);
             int page = StoragePreview.pageOfTitle(StoragePreview.plainText(s.getTitle()));
             opening = -1;
@@ -166,6 +189,7 @@ public final class StorageView {
             ScreenKeyboardEvents.allowCharType(screen).register((x, e) -> !active(s) || !character(e));
             ScreenEvents.remove(screen).register(x -> {
                 restore(s);
+                keepName();
                 typing = false;
                 leftAt = System.currentTimeMillis();
             });
@@ -444,14 +468,9 @@ public final class StorageView {
         Draw.glow(g, c.x, c.y, CARD_W, c.height(), Theme.RADIUS, Theme.accent(), on);
         Chrome.card(g, c.x, c.y, CARD_W, c.height(), hover);
         if (on > .01f) Draw.roundedRing(g, c.x, c.y, CARD_W, c.height(), Theme.RADIUS, Draw.alpha(Theme.accent(), .9f * on));
-        Draw.textBold(g, font, StoragePreview.name(c.page), c.x + INSET + 1, c.y + 6, Draw.lerp(Theme.text(), Theme.accent(), on));
-        int right = c.x + CARD_W - INSET;
         BitSet matches = StoragePreview.searchMatches(c.seen, query);
-        if (!matches.isEmpty()) {
-            String n = matches.cardinality() + " found";
-            Chrome.pill(g, font, n, right - Chrome.pillWidth(font, n), c.y + 4, Theme.onAccent(), Theme.accent());
-        } else if (c.page == at) Draw.textRight(g, font, live ? "Open" : "Opening...", right, c.y + 6, Theme.accent());
-        else if (c.seen != null) Draw.textRight(g, font, c.seen.age(System.currentTimeMillis()), right, c.y + 6, Theme.dim());
+        if (c.page == naming) nameField(g, font, c);
+        else title(g, font, c, matches, live, c.page == at, on, over, carrying, mx, my);
         int gx = c.x + INSET, gy = c.y + CARD_HEAD;
         grid(g, gx, gy, c.rows);
         if (live) return;
@@ -482,6 +501,54 @@ public final class StorageView {
                 g.setTooltipForNextFrame(game, stack, mx, my);
             }
         }
+    }
+
+    /** A page's name with its pencil, and on the right what there is to say about it. */
+    private static void title(GuiGraphicsExtractor g, Font font, Card c, BitSet matches, boolean live, boolean lit, float on,
+                              boolean over, boolean carrying, int mx, int my) {
+        int right = c.x + CARD_W - INSET;
+        String note = !matches.isEmpty() ? matches.cardinality() + " found" : lit ? live ? "Open" : "Opening..."
+                : c.seen != null ? c.seen.age(System.currentTimeMillis()) : "";
+        int noteW = matches.isEmpty() ? font.width(note) : Chrome.pillWidth(font, note);
+        if (!matches.isEmpty()) Chrome.pill(g, font, note, right - noteW, c.y + 4, Theme.onAccent(), Theme.accent());
+        else Draw.textRight(g, font, note, right, c.y + 6, lit ? Theme.accent() : Theme.dim());
+
+        int x = c.x + INSET + 1;
+        String name = Draw.fitBold(font, StoragePreview.name(c.page), right - noteW - PEN - 4 - x);
+        int nameW = Draw.boldWidth(font, name), pen = x + nameW + 2;
+        Draw.textBold(g, font, name, x, c.y + 6, Draw.lerp(Theme.text(), Theme.accent(), on));
+        penAt.put(c.page, pen);
+        boolean onPen = over && !carrying && within(mx, my, pen, c.y + 3, PEN, PEN);
+        float shown = pens.computeIfAbsent(c.page, p -> new Anim(0)).to(over && !carrying ? 1 : 0, Theme.EASE_FAST);
+        float hot = penHots.computeIfAbsent(c.page, p -> new Anim(0)).to(onPen ? 1 : 0, Theme.EASE_FAST);
+        if (shown > .02f) {
+            Draw.roundedRect(g, pen, c.y + 3, PEN, PEN, 4, Draw.alpha(Theme.accent(), .2f * hot * shown));
+            pencil(g, pen + 3, c.y + 6, Draw.alpha(Draw.lerp(Theme.muted(), Theme.accent(), hot), shown));
+        }
+        Font game = Minecraft.getInstance().font;
+        // Under the mouse, as over it they would hide the name.
+        if (onPen) g.setTooltipForNextFrame(game, Component.literal("Rename"), mx, my + 26);
+        else if (over && !carrying && names.containsKey(c.page) && within(mx, my, x, c.y + 3, nameW, PEN))
+            g.setTooltipForNextFrame(game, Component.literal(StoragePreview.ownName(c.page)), mx, my + 26);
+    }
+
+    private static void pencil(GuiGraphicsExtractor g, int x, int y, int color) {
+        for (int r = 0; r < PENCIL.length; r++)
+            for (int i = 0; i < PENCIL[r].length(); i++) if (PENCIL[r].charAt(i) == '#') Draw.rect(g, x + i, y + r, 1, 1, color);
+    }
+
+    /** The name being typed, where the title was. */
+    private static void nameField(GuiGraphicsExtractor g, Font font, Card c) {
+        int x = c.x + 3, y = c.y + 2, w = CARD_W - 6, h = CARD_HEAD - 4, room = w - 22;
+        Draw.roundedRect(g, x, y, w, h, 4, Theme.input());
+        Draw.roundedRing(g, x, y, w, h, 4, Draw.alpha(Theme.accent(), .85f));
+        boolean typed = !draft.isEmpty();
+        int start = 0;
+        while (font.width(draft.substring(start)) > room) start = draft.offsetByCodePoints(start, 1);
+        String visible = typed ? draft.substring(start) : StoragePreview.ownName(c.page);
+        Draw.text(g, font, visible, x + 4, c.y + 6, typed ? Theme.text() : Theme.dim());
+        if (nameCaret.on(draft, draft.length())) Draw.rect(g, x + 4 + (typed ? font.width(visible) + 1 : 0), c.y + 5, 1, 10, Theme.accent());
+        if (typed) Draw.cross(g, x + w - 9, y + h / 2, Theme.muted());
     }
 
     /** A recessed tray with faint lines across it, rather than a box for every slot: far less to draw. */
@@ -551,7 +618,21 @@ public final class StorageView {
         prepare(s);
         Layout l = layout;
         boolean search = within(x, y, l.searchX(), l.searchY(), SEARCH_W, SEARCH_H);
+        Card head = null;
+        if (l.showing(y)) for (Card c : l.cards) if (within(x, y, c.x, c.y, CARD_W, CARD_HEAD)) head = c;
+        if (naming >= 0) {
+            if (head != null && head.page == naming) {
+                if (left && x >= head.x + CARD_W - 20) draft = "";
+                return true;
+            }
+            rename(mc, s, -1);
+        }
         type(mc, s, search && left);
+        if (head != null && (button == InputConstants.MOUSE_BUTTON_RIGHT
+                || left && within(x, y, penAt.getOrDefault(head.page, AWAY), head.y + 3, PEN, PEN))) {
+            rename(mc, s, head.page);
+            return true;
+        }
         for (Slot slot : s.getMenu().slots) if (hovered(slot, x, y)) return false;
         if (!left) return true;
         if (search) {
@@ -601,12 +682,65 @@ public final class StorageView {
         mc.onTextInputFocusChange(s, on);
     }
 
+    /** Starts typing a name for a page, or with -1 only keeps the one being typed. */
+    private static void rename(Minecraft mc, AbstractContainerScreen<?> s, int page) {
+        if (naming < 0 && page < 0) return;
+        keepName();
+        type(mc, s, false);
+        naming = page;
+        draft = page < 0 ? "" : names.getOrDefault(page, "");
+        mc.onTextInputFocusChange(s, page >= 0);
+    }
+
+    private static void keepName() {
+        if (naming < 0) return;
+        String name = draft.strip();
+        if (name.equals(StoragePreview.ownName(naming))) name = "";
+        String was = name.isEmpty() ? names.remove(naming) : names.put(naming, name);
+        if (!name.equals(was == null ? "" : was)) SnapshotStore.markDirty();
+        naming = -1;
+    }
+
+    private static void draft(String value) {
+        // By whole characters, so that a cut never leaves half of one.
+        draft = value.codePointCount(0, value.length()) > NAME_LENGTH ? value.substring(0, value.offsetByCodePoints(0, NAME_LENGTH)) : value;
+    }
+
+    /** What was copied, as one line a name can hold. */
+    private static String pasted(Minecraft mc) {
+        StringBuilder out = new StringBuilder();
+        mc.keyboardHandler.getClipboard().replaceAll("\\s+", " ").codePoints()
+                .filter(cp -> cp != '§' && !Character.isISOControl(cp)).forEach(out::appendCodePoint);
+        return out.toString();
+    }
+
+    private static String back(String s, boolean all) {
+        return all || s.isEmpty() ? "" : s.substring(0, s.offsetByCodePoints(s.length(), -1));
+    }
+
+    private static boolean nameKey(Minecraft mc, AbstractContainerScreen<?> s, KeyEvent e) {
+        switch (e.key()) {
+            case InputConstants.KEY_ESCAPE -> {
+                draft = names.getOrDefault(naming, "");
+                rename(mc, s, -1);
+            }
+            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> rename(mc, s, -1);
+            case InputConstants.KEY_BACKSPACE -> draft(back(draft, e.hasControlDown()));
+            case InputConstants.KEY_V -> {
+                if (e.hasControlDown()) draft(draft + pasted(mc));
+            }
+            default -> { }
+        }
+        return true;
+    }
+
     private static void search(String value) {
         query = value;
         scrollTo(0);
     }
 
     private static boolean key(Minecraft mc, AbstractContainerScreen<?> s, KeyEvent e) {
+        if (naming >= 0) return nameKey(mc, s, e);
         if (!typing) {
             if (e.key() != InputConstants.KEY_F || !e.hasControlDown()) return false;
             type(mc, s, true);
@@ -615,7 +749,7 @@ public final class StorageView {
         switch (e.key()) {
             case InputConstants.KEY_ESCAPE, InputConstants.KEY_RETURN -> type(mc, s, false);
             case InputConstants.KEY_BACKSPACE -> {
-                if (!query.isEmpty()) search(e.hasControlDown() ? "" : query.substring(0, query.offsetByCodePoints(query.length(), -1)));
+                if (!query.isEmpty()) search(back(query, e.hasControlDown()));
             }
             case InputConstants.KEY_V -> {
                 if (e.hasControlDown()) search(cut(query + mc.keyboardHandler.getClipboard().replaceAll("\\s+", " ")));
@@ -627,6 +761,10 @@ public final class StorageView {
     }
 
     private static boolean character(CharacterEvent e) {
+        if (naming >= 0) {
+            if (e.isAllowedChatCharacter()) draft(draft + e.codepointAsString());
+            return true;
+        }
         if (!typing) return false;
         if (e.isAllowedChatCharacter()) search(cut(query + e.codepointAsString()));
         return true;

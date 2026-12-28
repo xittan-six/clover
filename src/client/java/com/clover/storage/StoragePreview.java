@@ -401,7 +401,7 @@ public final class StoragePreview {
             title = name(snap.page());
             right = placing ? "drag to place" : snap.age(now);
         }
-        Draw.text(g, font, title, x + PAD, y + PAD, placing ? Theme.accent() : Theme.text());
+        Draw.text(g, font, Draw.fit(font, title, w - PAD * 2 - font.width(right) - 6), x + PAD, y + PAD, placing ? Theme.accent() : Theme.text());
         Draw.textRight(g, font, right, x + w - PAD, y + PAD,
                 placing ? Theme.accent() : Theme.dim());
 
@@ -453,7 +453,13 @@ public final class StoragePreview {
         return m.matches() ? BACKPACK + parse(m.group(1)) : -1;
     }
 
+    /** What to call a page: the player's name for it, or else Hypixel's. */
     static String name(int page) {
+        String given = StorageView.names().get(page);
+        return given == null ? ownName(page) : given;
+    }
+
+    static String ownName(int page) {
         return page > BACKPACK ? "Backpack " + (page - BACKPACK) : "Ender Chest " + page;
     }
 

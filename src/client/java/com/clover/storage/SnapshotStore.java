@@ -54,6 +54,7 @@ public final class SnapshotStore {
     private static final String PAGES = "pages";
     private static final String ITEMS = "items";
     private static final String KNOWN = "known";
+    private static final String NAMES = "names";
 
     /** Saved at most this often while playing, so a long session is not lost to a crash. */
     private static final long SAVE_EVERY_MS = 15_000;
@@ -136,7 +137,7 @@ public final class SnapshotStore {
         // Page numbers are server-local. Never carry another server's previews
         // into this one's overview, even when there is no saved file to load.
         into.clear();
-        StorageView.known().clear();
+        StorageView.forget();
         dirty = false;
         loadedServer = currentServer;
         loadedProfile = profile;
@@ -158,6 +159,8 @@ public final class SnapshotStore {
             RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, mc.level.registryAccess());
 
             for (int page : root.getIntArray(KNOWN).orElse(new int[0])) StorageView.known().add(page);
+            CompoundTag names = root.getCompoundOrEmpty(NAMES);
+            for (String page : names.keySet()) StorageView.names().put(Integer.parseInt(page), names.getStringOr(page, ""));
             for (CompoundTag pageTag : root.getListOrEmpty(PAGES).compoundStream().toList()) {
                 int page = pageTag.getIntOr("page", -1);
                 if (page < 0) continue;
@@ -189,7 +192,7 @@ public final class SnapshotStore {
         Map<Integer, PageSnapshot> from = StoragePreview.snapshots();
         lastSave = System.currentTimeMillis();
         dirty = false;
-        if (from.isEmpty() && StorageView.known().isEmpty()) return;
+        if (from.isEmpty() && StorageView.known().isEmpty() && StorageView.names().isEmpty()) return;
 
         try {
             RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, registries);
@@ -214,6 +217,10 @@ public final class SnapshotStore {
             root.putString(SERVER, loadedServer);
             root.put(PAGES, pages);
             root.putIntArray(KNOWN, StorageView.known().stream().mapToInt(Integer::intValue).toArray());
+
+            CompoundTag names = new CompoundTag();
+            StorageView.names().forEach((page, name) -> names.putString(Integer.toString(page), name));
+            root.put(NAMES, names);
 
             if (wait) BackgroundNbt.writeAndWait(root, file(loadedProfile), "snapshots");
             else BackgroundNbt.write(root, file(loadedProfile), "snapshots");
