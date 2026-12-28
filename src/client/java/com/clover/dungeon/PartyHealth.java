@@ -160,8 +160,7 @@ public final class PartyHealth {
     }
 
     private static void fire(String title, String health) {
-        // Smaller than an ordinary alert: it comes mid-fight.
-        if (warn) Alert.show(title, health + " health", RED, .6f, 1.6);
+        if (warn) Alert.show(title, health + " health", RED, 1f, 1.6);
         Minecraft mc = Minecraft.getInstance();
         if (sound && mc.player != null) mc.player.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1f, .8f);
     }
