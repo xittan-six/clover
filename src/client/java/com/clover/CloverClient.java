@@ -139,6 +139,7 @@ public class CloverClient implements ClientModInitializer {
             registry.add(StoragePreview.module());
             registry.add(SlotLock.module());
             registry.add(com.clover.craft.RecipeHud.module());
+            registry.add(com.clover.ask.AskClover.module());
             registry.add(com.clover.qol.ArmorHex.module());
             registry.add(AuctionTotal.module());
             registry.add(Alerts.module());
@@ -187,6 +188,7 @@ public class CloverClient implements ClientModInitializer {
         StoragePreview.init();
         SlotLock.init();
         com.clover.craft.RecipeHud.init();
+        com.clover.ask.AskClover.init();
         com.clover.qol.ArmorHex.init();
         Alerts.init();
         DropAlerts.init();
@@ -204,6 +206,7 @@ public class CloverClient implements ClientModInitializer {
         HudElementRegistry.addLast(id("toast"), (g, delta) -> Toast.draw(g));
 
         // Opened next tick, because the chat screen that ran the command closes itself after this returns.
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, ctx) -> dispatcher.register(asking("ask")));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, ctx) ->
                 dispatcher.register(ClientCommands.literal("clover").executes(c -> {
                     Minecraft mc = Minecraft.getInstance();
@@ -212,7 +215,7 @@ public class CloverClient implements ClientModInitializer {
                 }).then(ClientCommands.literal("recipes").executes(c -> {
                     Minecraft.getInstance().schedule(com.clover.craft.RecipeHud::open);
                     return 1;
-                })).then(ClientCommands.literal("alert").then(ClientCommands.argument("words", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c -> {
+                })).then(asking("ask")).then(ClientCommands.literal("alert").then(ClientCommands.argument("words", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c -> {
                     c.getSource().sendFeedback(net.minecraft.network.chat.Component.literal(
                             com.clover.hud.ChatAlerts.add(com.mojang.brigadier.arguments.StringArgumentType.getString(c, "words"))));
                     return 1;
@@ -223,7 +226,8 @@ public class CloverClient implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             // The game only hears letters while one of its own text boxes has focus. These draw their own.
             if (menu(screen) || screen instanceof HudPlacementScreen || screen instanceof com.clover.ui.SlotScreen
-                    || screen instanceof com.clover.custom.CustomizeScreen || screen instanceof com.clover.ui.RecipeScreen)
+                    || screen instanceof com.clover.custom.CustomizeScreen || screen instanceof com.clover.ui.RecipeScreen
+                    || screen instanceof com.clover.ui.AskScreen)
                 client.onTextInputFocusChange(screen, true);
             if (menu(screen) || screen instanceof HudPlacementScreen)
                 ScreenEvents.remove(screen).register(s -> Config.save(registry()));
@@ -232,6 +236,18 @@ public class CloverClient implements ClientModInitializer {
         // Building the registry loads the config, so do it now rather than on the first open.
         // After the inits above: restoring HUD positions needs the readouts registered.
         registry();
+    }
+
+    /** /ask on its own opens the question box, and with a question it opens the answer. */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> asking(String name) {
+        return ClientCommands.literal(name).executes(c -> {
+            Minecraft.getInstance().schedule(() -> com.clover.ask.AskClover.open(null));
+            return 1;
+        }).then(ClientCommands.argument("question", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c -> {
+            String question = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "question");
+            Minecraft.getInstance().schedule(() -> com.clover.ask.AskClover.open(question));
+            return 1;
+        }));
     }
 
     private static boolean menu(Object screen) {

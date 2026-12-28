@@ -29,6 +29,7 @@ public final class FeatureCatalog {
         c.single("visual.windowOpacity", "General");
         c.single("qol.commands", "General");
         c.single("qol.toggleSprint", "General");
+        c.single("tools.ask", "General");
         c.single("clover.updates", "General");
         c.single("hud.scoreboard", "HUD");
         c.single("hud.armor", "HUD");

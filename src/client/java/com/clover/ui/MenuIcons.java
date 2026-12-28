@@ -68,6 +68,7 @@ final class MenuIcons {
         return switch (module.id()) {
             case "hud.stats" -> GAUGE;
             case "clover.updates" -> BROADCAST;
+            case "tools.ask" -> SEARCH;
             case "inventory.calculator" -> GRID;
             case "visual.gifs" -> SPARKLES;
             case "hud.armor", "visual.rarity", "inventory.armorHex" -> SHIRT;

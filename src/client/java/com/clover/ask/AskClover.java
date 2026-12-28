@@ -1,0 +1,57 @@
+package com.clover.ask;
+
+import com.clover.ui.AskScreen;
+import com.clover.ui.Module;
+import com.clover.ui.Setting;
+import net.minecraft.client.Minecraft;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+/** Ask Clover: type a question about SkyBlock and get the answer. */
+public final class AskClover {
+    private static final String ID = "tools.ask";
+    private static final int RECENT = 6;
+    private static boolean enabled = true;
+
+    /** What was asked since the game started, the newest first. */
+    private static final List<String> ASKED = new ArrayList<>();
+
+    private AskClover() {
+    }
+
+    public static Module module() {
+        return new Module(ID, "Ask Clover", "Ask how to get an item, what it costs, or what farming a crop makes.", "General",
+                () -> enabled, v -> enabled = v, List.of(
+                new Setting.KeyAction(ID + ".open", "Ask key", "Opens the question box.", "Open", () -> open(null)),
+                new Setting.Note("How to use it", () -> "Type /ask and your question, such as /ask how to get Glacial Scythe the fastest way. "
+                        + "It knows recipes, shops, drops, prices, where people are and what farming makes. Your farming fortune comes from the Stats widget in the tab list, so turn that on in /tablist."),
+                new Setting.Note("Where prices come from", () -> "The Bazaar and NPC prices are Hypixel's own. Auction prices are from SkyCofl, sky.coflnet.com. "
+                        + "They're looked up only when you ask, and your question never leaves your game.")));
+    }
+
+    public static boolean enabled() { return enabled; }
+
+    public static void init() { FortuneSeen.init(); }
+
+    /** Opens the question box, with the answer to {@code question} if there is one. */
+    public static void open(String question) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) mc.gui.setScreen(new AskScreen(mc.gui.screen(), question));
+    }
+
+    /** Reads the item lists ahead of the first question, since that takes a moment. */
+    public static CompletableFuture<Void> ready() {
+        Market.refresh();
+        return CompletableFuture.runAsync(() -> Names.items(List.of("clover")));
+    }
+
+    public static List<String> recent() { return List.copyOf(ASKED); }
+
+    public static void asked(String question) {
+        ASKED.removeIf(q -> q.equalsIgnoreCase(question));
+        ASKED.addFirst(question);
+        if (ASKED.size() > RECENT) ASKED.removeLast();
+    }
+}

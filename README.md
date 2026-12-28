@@ -14,6 +14,7 @@ Minecraft 26.3, Fabric Loader 0.20.1+, Fabric API 0.170.0+ and Java 25.
 ## Controls
 - Right Shift opens the menu (rebindable in Controls)
 - `/clover` opens it too
+- `/ask` answers questions about SkyBlock, such as `/ask how to get Glacial Scythe the fastest way`
 - `/clover recipes` opens the recipe browser; set a Recipe key in its settings to open it over any item
 - With Toggle Sprint on (under General), the game's sprint key switches sprinting on and off
 
@@ -36,6 +37,16 @@ the server about the players near you by their account id. Your nickname is
 sent too, unless you turn that off under Visual, Name Colours, where you can also hide other players'
 nicknames. The names you type for items and your block swaps are never sent. Two switches under Visual,
 Item Customizer turn all sending and seeing off. Turning sending off also removes your looks from the server.
+
+## Ask Clover
+Type `/ask` and a question, or set an Ask key. It answers how to get an item and the fastest and cheapest way, what
+something costs, what a mob drops, where an NPC is, and how many crops, coins and collection farming makes in an hour.
+Nicknames and small typos are fine. Your farming fortune is read from the Stats widget in the tab list, or type it:
+"carrots an hour with 1500 fortune". Anything it doesn't know, it offers to look up on the wiki in your browser.
+
+Answers are worked out inside the game, so your question isn't sent anywhere. Prices are looked up only when you ask:
+Bazaar and NPC prices from Hypixel, and auction prices from [SkyCofl](https://sky.coflnet.com), which is sent the ids of the items.
+Where items come from is taken from the [NotEnoughUpdates item list](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO) (MIT).
 
 ## Recipes
 Every crafting and forge recipe, with a search. Star items to keep their materials on your screen, with how

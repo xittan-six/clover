@@ -55,7 +55,7 @@ public final class Recipes {
         }
     }
 
-    private static final Map<String, Entry> ITEMS = new HashMap<>();
+    private static final Map<String, Entry> ITEMS = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Map<String, List<Recipe>> BY_RESULT = new HashMap<>();
     private static final Map<String, String> BY_NAME = new HashMap<>();
     /** Everything with a recipe, by name. */
@@ -117,18 +117,7 @@ public final class Recipes {
         try (var in = Recipes.class.getResourceAsStream("/assets/clover_recipes/recipes.json")) {
             JsonObject root = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
             ITEMS.put(COINS, new Entry(COINS, "§6Coins", "Coins", "", List.of("gold_nugget")));
-            for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("items").entrySet()) {
-                JsonArray a = e.getValue().getAsJsonArray();
-                List<String> look = new ArrayList<>();
-                String needs = "";
-                for (int i = 1; i < a.size(); i++) {
-                    String part = a.get(i).getAsString();
-                    if (part.startsWith("r:")) needs = part.substring(2);
-                    else look.add(part);
-                }
-                String name = a.get(0).getAsString();
-                ITEMS.put(e.getKey(), new Entry(e.getKey(), name, bareCase(name), needs, List.copyOf(look)));
-            }
+            read(root.getAsJsonObject("items"));
             for (JsonElement e : root.getAsJsonArray("recipes")) {
                 JsonArray a = e.getAsJsonArray();
                 List<Part> slots = new ArrayList<>();
@@ -145,6 +134,33 @@ public final class Recipes {
             System.err.println("[Clover] recipes.json unreadable: " + e);
         }
         craftable = List.copyOf(list);
+    }
+
+    private static void read(JsonObject items) {
+        for (Map.Entry<String, JsonElement> e : items.entrySet()) {
+            JsonArray a = e.getValue().getAsJsonArray();
+            List<String> look = new ArrayList<>();
+            String needs = "";
+            for (int i = 1; i < a.size(); i++) {
+                String part = a.get(i).getAsString();
+                if (part.startsWith("r:")) needs = part.substring(2);
+                else look.add(part);
+            }
+            String name = a.get(0).getAsString();
+            ITEMS.putIfAbsent(e.getKey(), new Entry(e.getKey(), name, bareCase(name), needs, List.copyOf(look)));
+        }
+    }
+
+    /** Items that are in no recipe, which only the answers to questions need. */
+    public static synchronized void learn(JsonObject items) {
+        load();
+        read(items);
+    }
+
+    /** Every item known so far. */
+    public static List<Entry> all() {
+        load();
+        return List.copyOf(ITEMS.values());
     }
 
     private static String bareCase(String name) {

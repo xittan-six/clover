@@ -28,6 +28,9 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.20.0", "Ask Clover", List.of(
+                    "Type /ask and a question, like how to get Glacial Scythe the fastest way",
+                    "Ask what farming a crop makes in an hour with your own farming fortune")),
             new Release("v0.19.0", "Runes", List.of(
                     "Every SkyBlock rune in the customizer, on a new Runes tab with a live preview",
                     "Other Clover players see the runes on your armor and arrows")),
