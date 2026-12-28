@@ -57,7 +57,7 @@ import java.util.Map;
 public final class CustomizeScreen extends Screen {
 
     enum Tab {
-        ITEM("Item"), SKINS("Skins"), DYES("Dyes"), BLOCKS("Blocks"), NAME("Name");
+        ITEM("Item"), SKINS("Skins"), RUNES("Runes"), DYES("Dyes"), BLOCKS("Blocks"), NAME("Name");
 
         final String label;
 
@@ -67,7 +67,7 @@ public final class CustomizeScreen extends Screen {
     }
 
     /** The tabs built so far, in header order. */
-    static final Tab[] TABS = {Tab.ITEM, Tab.SKINS, Tab.DYES, Tab.BLOCKS, Tab.NAME};
+    static final Tab[] TABS = {Tab.ITEM, Tab.SKINS, Tab.RUNES, Tab.DYES, Tab.BLOCKS, Tab.NAME};
 
     private static final int HEADER = 50, FOOTER = 40, EDGE = 18, GAP = 8;
     private static final String CODES = "0123456789abcdef";
@@ -122,6 +122,11 @@ public final class CustomizeScreen extends Screen {
     private Looks.ForItem looks;
     private String shownFor = "";
 
+    // Runes tab
+    private final Runes.Fit runeFit;
+    private final RunePreview runePreview = new RunePreview();
+    private float runeScroll;
+
     // Blocks tab
     private final Field blockSearch;
 
@@ -147,6 +152,7 @@ public final class CustomizeScreen extends Screen {
         this.originalDye = dyed == null ? null : 0xFF000000 | dyed.rgb();
         this.colourTarget = !dyeable() ? 1 : lastTarget >= 0 ? lastTarget : 0;
         this.looks = hasItem ? Looks.forItem(this.item) : null;
+        this.runeFit = Runes.fit(this.item);
         this.slot = hasItem && !looks.carried() ? Customize.slot(this.item) : null;
         this.name = new Field(120, v -> { style().name = v.isBlank() ? null : v; Customize.changed(); });
         this.hex = new Field(7, this::typedHex);
@@ -187,7 +193,7 @@ public final class CustomizeScreen extends Screen {
 
     /** Item and Skins style the item you opened this with; the rest work with nothing in hand. */
     private boolean usable(Tab t) {
-        return hasItem || t != Tab.ITEM && t != Tab.SKINS;
+        return hasItem || t != Tab.ITEM && t != Tab.SKINS && t != Tab.RUNES;
     }
 
     /** Takes a dye as it is drawn now, so it follows a leather look picked on Skins. */
@@ -274,6 +280,7 @@ public final class CustomizeScreen extends Screen {
             case DYES -> drawDyesTab(g, mx, my);
             case NAME -> drawNameTab(g, mx, my);
             case BLOCKS -> drawBlocksTab(g, mx, my);
+            case RUNES -> drawRunesTab(g, mx, my);
             default -> {
                 drawStage(g, mx, my);
                 g.nextStratum();
@@ -414,6 +421,7 @@ public final class CustomizeScreen extends Screen {
             if (st.name != null && !st.name.isBlank()) pills.add("Renamed");
             if (st.look != null) pills.add(st.look.name());
             if (st.paint != null || paint != null && paint.dirty) pills.add("Repainted");
+            if (Runes.of(st) != null) pills.add(Runes.of(st).full(st.runeLevel));
             if (st.glint == Customize.Glint.OFF) pills.add("No glint");
             else if (colourName(st, 1) != null) pills.add(colourName(st, 1) + " glint");
             else if (st.glint == Customize.Glint.ON) pills.add("Glint");
@@ -448,10 +456,25 @@ public final class CustomizeScreen extends Screen {
 
     /** Your own player wearing the piece, turning with the mouse, with everything else you have on. */
     private void drawOnYou(GuiGraphicsExtractor g, int mx, int my, long now) {
-        if (minecraft.player == null) return;
+        HumanoidRenderState state = wearing();
+        if (state == null) return;
+        int top = sy + 26, bottom = sy + sh - 66;
+        float turn = over(sx, sy, sw, sh, mx, my) ? (sx + sw / 2f - mx) / (sw / 2f) * 60f
+                : (float) Math.sin(now / 1400.0) * 28f;
+        float yaw = anim("turn").to(turn, 6f);
+        state.bodyRot = 180f + yaw;
+        state.yRot = yaw * .3f;
+        float size = Math.min(sw / 1.5f, (bottom - top) / 2.15f);
+        g.entity(state, size, new Vector3f(0, state.boundingBoxHeight / 2f + .04f, 0),
+                new Quaternionf().rotateZ((float) Math.PI), new Quaternionf(), sx + 2, top, sx + sw - 2, bottom);
+    }
+
+    /** You with the piece on, lit evenly and at life size, for a figure to be drawn from; null with no player. */
+    private HumanoidRenderState wearing() {
+        if (minecraft.player == null) return null;
         EntityRenderState made = minecraft.getEntityRenderDispatcher().getRenderer(minecraft.player)
                 .createRenderState(minecraft.player, 1f);
-        if (!(made instanceof HumanoidRenderState state)) return;
+        if (!(made instanceof HumanoidRenderState state)) return null;
         state.shadowPieces.clear();
         state.outlineColor = 0;
         state.nameTag = null;
@@ -473,19 +496,11 @@ public final class CustomizeScreen extends Screen {
             case FEET -> state.feetEquipment = item;
             default -> { }
         }
-        int top = sy + 26, bottom = sy + sh - 66;
-        float turn = over(sx, sy, sw, sh, mx, my) ? (sx + sw / 2f - mx) / (sw / 2f) * 60f
-                : (float) Math.sin(now / 1400.0) * 28f;
-        float yaw = anim("turn").to(turn, 6f);
-        state.bodyRot = 180f + yaw;
-        state.yRot = yaw * .3f;
         state.xRot = 0;
         state.boundingBoxWidth /= state.scale;
         state.boundingBoxHeight /= state.scale;
         state.scale = 1f;
-        float size = Math.min(sw / 1.5f, (bottom - top) / 2.15f);
-        g.entity(state, size, new Vector3f(0, state.boundingBoxHeight / 2f + .04f, 0),
-                new Quaternionf().rotateZ((float) Math.PI), new Quaternionf(), sx + 2, top, sx + sw - 2, bottom);
+        return state;
     }
 
     private int glowColour(Customize.Style st) {
@@ -2567,13 +2582,157 @@ public final class CustomizeScreen extends Screen {
         return Math.min(n - 1, (int) ((mx - x) / (w / (float) n)));
     }
 
+    // ── runes tab ────────────────────────────────────────────────────────────
+
+    private static final int SHOW_W = 104;
+
+    /** A small panel gets closer rows and one line about the rune, so the list keeps its room. */
+    private boolean runeSmall() { return rh < 240; }
+    private int runeRow() { return runeSmall() ? 20 : 25; }
+    private int runeFoot() { return runeSmall() ? 50 : 66; }
+    private int runeButtonsY() { return ry + rh - (runeSmall() ? 24 : 28); }
+    private int runeCols() { return rw > 250 ? 2 : 1; }
+    /** The runes this item takes, with "no rune" ahead of them. */
+    private int runeCells() { return Runes.fitting(runeFit).size() + 1; }
+    private int runeRows() { return (runeCells() + runeCols() - 1) / runeCols(); }
+    private int runeListY() { return ry + 28; }
+    private int runeListH() { return rh - runeFoot() - GAP - 28 - 8; }
+    private float maxRuneScroll() { return Math.max(0, runeRows() * runeRow() - runeListH()); }
+    private int runeCellW() { return (rw - 24 - (runeCols() - 1) * 6) / runeCols(); }
+    private int runeFootY() { return ry + rh - runeFoot(); }
+
+    /** Which cell the mouse is on, or -1; 0 is "no rune". */
+    private int runeAt(int mx, int my) {
+        if (runeFit == null || !over(rx + 10, runeListY(), rw - 24, runeListH(), mx, my)) return -1;
+        float scroll = anim("runeScroll").value();
+        for (int i = 0; i < runeCells(); i++) {
+            int x = rx + 10 + i % runeCols() * (runeCellW() + 6), y = Math.round(runeListY() + i / runeCols() * runeRow() - scroll);
+            if (over(x, y, runeCellW(), runeRow() - 3, mx, my)) return i;
+        }
+        return -1;
+    }
+
+    private Runes.Rune worn() {
+        Runes.Rune r = Runes.of(Customize.style(item));
+        return r != null && r.fit() == runeFit ? r : null;
+    }
+
+    private int wornLevel() {
+        Customize.Style st = Customize.style(item);
+        return st == null ? 3 : st.runeLevel;
+    }
+
+    private void drawRunesTab(GuiGraphicsExtractor g, int mx, int my) {
+        List<Runes.Rune> list = Runes.fitting(runeFit);
+        Runes.Rune on = worn();
+        int hot = runeAt(mx, my);
+        Runes.Rune about = hot > 0 ? list.get(hot - 1) : hot == 0 ? null : on;
+
+        // The stage: whatever the rune plays on, with the rune playing.
+        card(g, sx, sy, sw, sh, Theme.RADIUS);
+        if (runeFit == null) {
+            Draw.textCentered(g, font, "This item can't hold a rune", sx + sw / 2, sy + sh / 2 - 4, Theme.muted());
+        } else {
+            boolean over = over(sx, sy, sw, sh, mx, my);
+            float turn = over ? (sx + sw / 2f - mx) / (sw / 2f) * 80f : runePreview.turn(about, runeFit);
+            float yaw = anim("runeTurn").to(turn, 6f);
+            runePreview.draw(g, about, on == about ? wornLevel() : 3, runeFit, item, runeFit.worn() ? wearing() : null, yaw, sx + 2, sy + 2, sw - 4, sh - 38);
+            g.nextStratum();
+            Draw.textCentered(g, font, about == null ? "No rune" : about.full(on == about ? wornLevel() : 3), sx + sw / 2, sy + sh - 32,
+                    about == null ? Theme.muted() : about.rarity().colour);
+            Draw.textCentered(g, font, about != null && about != on ? "Click to put it on" : runeFit.worn() ? "Move the mouse here to turn" : about == null ? "" : "On this item",
+                    sx + sw / 2, sy + sh - 18, Theme.dim());
+        }
+
+        // The list.
+        section(g, rx, ry, rw, rh - runeFoot() - GAP, "");
+        Draw.text(g, font, runeFit == null ? "Runes" : "Runes for " + runeFit.many, rx + 12, ry + 10, Theme.text());
+        if (runeFit == null) {
+            int y = ry + 34;
+            for (var line : font.split(Component.literal("Runes go on weapons, bows, axes, farming tools, helmets, chestplates and boots. Open the customizer on one of those."), rw - 24)) {
+                g.text(font, line, rx + 12, y, Theme.muted());
+                y += 11;
+            }
+        } else {
+            Draw.textRight(g, font, String.valueOf(list.size()), rx + rw - 14, ry + 10, Theme.dim());
+            runeScroll = Math.max(0, Math.min(runeScroll, maxRuneScroll()));
+            float scroll = anim("runeScroll").glide(runeScroll, 180);
+            int top = runeListY(), h = runeListH();
+            g.nextStratum();
+            g.enableScissor(rx + 4, top - 1, rx + rw - 4, top + h + 1);
+            try {
+                for (int i = 0; i < runeCells(); i++) {
+                    int x = rx + 10 + i % runeCols() * (runeCellW() + 6), y = Math.round(top + i / runeCols() * runeRow() - scroll), w = runeCellW();
+                    if (y + runeRow() < top || y > top + h) continue;
+                    Runes.Rune r = i == 0 ? null : list.get(i - 1);
+                    boolean lit = r == on;
+                    float t = anim("rune" + i).to(lit ? 1 : i == hot ? .5f : 0, Theme.EASE_FAST);
+                    Draw.roundedRect(g, x, y, w, runeRow() - 3, 5, lit ? Draw.alpha(Theme.accent(), .2f) : Draw.lerp(Theme.surface(), Theme.hover(), Math.min(1, t * 2)));
+                    if (lit) Draw.roundedRing(g, x, y, w, runeRow() - 3, 5, Theme.accent());
+                    int c = r == null ? Theme.dim() : r.rarity().colour;
+                    Draw.roundedRect(g, x + 8, y + (runeRow() - 9) / 2, 6, 6, 3, c);
+                    Draw.text(g, font, Draw.fit(font, r == null ? "No rune" : r.name(), w - 26), x + 20, y + (runeRow() - 11) / 2, Draw.lerp(Theme.muted(), Theme.text(), t));
+                }
+            } finally {
+                g.disableScissor();
+            }
+            if (maxRuneScroll() > 0) Draw.scrollbar(g, rx + rw - 7, top, h, Math.round(maxRuneScroll()), scroll, over(rx + rw - 9, top, 8, h, mx, my) ? 1 : 0);
+        }
+
+        // What it does, its level, and a way to see it for real.
+        int fy = runeFootY();
+        section(g, rx, fy, rw, runeFoot(), "");
+        String text = about != null ? about.looks() : runeFit == null ? "" : "Point at a rune to see it, and click to put it on.";
+        int ty = fy + (runeSmall() ? 8 : 10);
+        for (var line : font.split(Component.literal(text), rw - 24)) {
+            if (ty > fy + (runeSmall() ? 10 : 24)) break;
+            g.text(font, line, rx + 12, ty, Theme.muted());
+            ty += 11;
+        }
+        int by = runeButtonsY();
+        if (on != null) {
+            if (on.levels() > 1) segmented(g, "runeLevel", rx + 10, by, 96, 18, new String[]{"I", "II", "III"}, wornLevel() - 1, 0b111, mx, my);
+            button(g, "runeShow", "Play it in game", rx + rw - 10 - SHOW_W, by, SHOW_W, 18, true, mx, my);
+        }
+    }
+
+    private boolean clickRunesTab(int mx, int my) {
+        if (runeFit == null) return false;
+        int cell = runeAt(mx, my);
+        if (cell >= 0) {
+            Runes.Rune r = cell == 0 ? null : Runes.fitting(runeFit).get(cell - 1), was = worn();
+            Customize.Style st = style();
+            st.rune = r == null || r == was ? null : r.id();
+            if (st.rune != null) st.runeLevel = 3;
+            Customize.changed();
+            return true;
+        }
+        Runes.Rune on = worn();
+        int by = runeButtonsY();
+        if (on == null) return false;
+        int level = on.levels() > 1 ? segmentAt(rx + 10, by, 96, 18, 3, mx, my) : -1;
+        if (level >= 0) {
+            style().runeLevel = level + 1;
+            Customize.changed();
+            return true;
+        }
+        if (over(rx + rw - 10 - SHOW_W, by, SHOW_W, 18, mx, my)) {
+            int at = wornLevel();
+            onClose();
+            minecraft.gui.setScreen(null);
+            RuneWorld.demo(on, at);
+            return true;
+        }
+        return false;
+    }
+
     // ── footer ───────────────────────────────────────────────────────────────
 
     private static final String RESET = "Reset item", MATCH = "Match worn set";
 
     private boolean matches() { return slot != null && dyeable() && (tab == Tab.ITEM); }
     /** Reset belongs to the item tabs; the libraries have their own Delete. */
-    private boolean resets() { return tab == Tab.ITEM || tab == Tab.SKINS; }
+    private boolean resets() { return tab == Tab.ITEM || tab == Tab.SKINS || tab == Tab.RUNES; }
     private int matchX() { return px + EDGE + font.width(RESET) + 20 + 6; }
 
     /** Who sees what this tab changes. An item's name never leaves your game. */
@@ -2676,6 +2835,8 @@ public final class CustomizeScreen extends Screen {
             if (clickBlocksTab(mx, my, button)) return true;
         } else if (tab == Tab.DYES) {
             if (clickDyesTab(mx, my, button)) return true;
+        } else if (tab == Tab.RUNES) {
+            if (clickRunesTab(mx, my)) return true;
         } else if (tab == Tab.NAME) {
             if (clickNameTab(mx, my, button)) return true;
         } else if (hasItem) {
@@ -2772,6 +2933,10 @@ public final class CustomizeScreen extends Screen {
         }
         if (tab == Tab.DYES && over(rx, sy, rw, sh, mx, my)) {
             dyeScroll = Math.max(0, dyeScroll - (float) scrollY * ROW_H);
+            return true;
+        }
+        if (tab == Tab.RUNES && over(rx, ry, rw, rh, mx, my)) {
+            runeScroll = Math.max(0, Math.min(maxRuneScroll(), runeScroll - (float) Math.signum(scrollY) * runeRow()));
             return true;
         }
         if (tab == Tab.BLOCKS && over(sx, sy, sw, sh, mx, my)) {

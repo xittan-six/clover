@@ -97,6 +97,9 @@ public final class Customize {
         public String trimPattern, trimMaterial;
         /** A repainted texture (see Paint), by file name, or null. */
         public String paint;
+        /** A SkyBlock rune (see Runes) by Hypixel's id, or null, and its level from 1 to 3. */
+        public String rune;
+        public int runeLevel = 3;
         /** What the edits were made on, so another player's Clover can tell which of your items they are for. */
         String madeId, madeItem, madeName;
         /** On another player's look only: the colours themselves, since their dye library is not here. */
@@ -116,7 +119,7 @@ public final class Customize {
 
         boolean empty() {
             return (name == null || name.isBlank()) && !dyed() && glint == Glint.DEFAULT
-                    && !glintTinted() && look == null && !trimmed() && paint == null;
+                    && !glintTinted() && look == null && !trimmed() && paint == null && rune == null;
         }
 
         /** Puts a colour or a saved dye (or neither) on the glint or the leather. */
@@ -189,6 +192,13 @@ public final class Customize {
             out.add(new Setting.Toggle("See other players' looks", "Shows the looks that other Clover players made.",
                     Share::receiving, Share::receiving));
         }
+        out.add(new Setting.Toggle("Show runes", "The effects of runes you put on in the customizer, and of other Clover players' runes.",
+                () -> RuneWorld.show, v -> RuneWorld.show = v));
+        out.add(new Setting.Slider("Rune amount", "How many particles runes make.", 25, 150, 5, () -> RuneWorld.amount, v -> RuneWorld.amount = v, "%"));
+        out.add(new Setting.Toggle("Rune sounds", "The notes, barks and meows some weapon runes make.",
+                () -> RuneWorld.sounds, v -> RuneWorld.sounds = v));
+        out.add(new Setting.Toggle("Your runes in first person", "Off hides the runes on your own armor until you go to third person.",
+                () -> RuneWorld.firstPerson, v -> RuneWorld.firstPerson = v));
         out.add(new Setting.Note("Sharing", Share::status));
         return out;
     }
@@ -207,6 +217,7 @@ public final class Customize {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> BlockSwaps.tick());
         SkullAnims.load();
         Share.init();
+        RuneWorld.init();
         // In the world the key styles the held item.
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (KEY.consumeClick()) if (on() && mc.gui.screen() == null && mc.player != null) openHeld();
@@ -698,6 +709,10 @@ public final class Customize {
                     s.trimPattern = o.get("trim_pattern").getAsString();
                     s.trimMaterial = o.get("trim_material").getAsString();
                 }
+                if (o.has("rune") && Runes.get(o.get("rune").getAsString()) != null) {
+                    s.rune = o.get("rune").getAsString();
+                    s.runeLevel = o.has("rune_level") ? Runes.clamp(o.get("rune_level").getAsInt()) : 3;
+                }
                 if (o.has("look")) s.look = Looks.Look.read(o.getAsJsonObject("look"));
                 if (!s.empty()) STYLES.put(e.getKey(), s);
             }
@@ -724,6 +739,10 @@ public final class Customize {
             if (s.glintId != null) o.addProperty("glint_id", s.glintId);
             if (s.look != null) o.add("look", s.look.write());
             if (s.paint != null) o.addProperty("paint", s.paint);
+            if (s.rune != null) {
+                o.addProperty("rune", s.rune);
+                o.addProperty("rune_level", s.runeLevel);
+            }
             if (s.trimmed()) {
                 o.addProperty("trim_pattern", s.trimPattern);
                 o.addProperty("trim_material", s.trimMaterial);

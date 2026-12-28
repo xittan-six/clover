@@ -28,6 +28,9 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.19.0", "Runes", List.of(
+                    "Every SkyBlock rune in the customizer, on a new Runes tab with a live preview",
+                    "Other Clover players see the runes on your armor and arrows")),
             new Release("v0.18.0", "Party health", List.of(
                     "Your dungeon teammates' health on your screen, under Dungeons",
                     "A warning when a teammate gets low")),

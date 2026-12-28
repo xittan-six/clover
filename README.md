@@ -27,9 +27,10 @@ Rift guide progress is in
 
 ## The customizer
 Hold an item and type `/customize`, or set the Customize item key in Controls and press it over any slot.
-It restyles armor, weapons, heads, block textures and the colours of your name, on your screen.
+It restyles armor, weapons, heads, block textures and the colours of your name, on your screen. The Runes tab
+puts any SkyBlock rune on an item and plays it there; Clover draws runes itself, so Hypixel is never told.
 
-Other players with Clover can see your items and name colours, and you see theirs. For that Clover sends
+Other players with Clover can see your items, runes and name colours, and you see theirs. For that Clover sends
 your looks to its own server (the `server` folder), signed with the key Mojang gives your game, and asks
 the server about the players near you by their account id. Your nickname is
 sent too, unless you turn that off under Visual, Name Colours, where you can also hide other players'

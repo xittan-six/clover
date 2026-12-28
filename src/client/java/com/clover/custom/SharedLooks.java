@@ -23,7 +23,7 @@ import java.util.UUID;
 /**
  * What a look is when it travels, and the looks of the players around you.
  *
- * Only how things are drawn is sent: colours, trims, a skin's texture code, a repaint, and
+ * Only how things are drawn is sent: colours, trims, runes, a skin's texture code, a repaint, and
  * your nickname unless you turned that off. The names you type for items are not. A nickname
  * that is the name of someone around you is not shown, so nobody can pass as them that way.
  *
@@ -173,6 +173,10 @@ final class SharedLooks {
             o.addProperty("trim_pattern", s.trimPattern);
             o.addProperty("trim_material", s.trimMaterial);
         }
+        if (s.rune != null) {
+            o.addProperty("rune", s.rune);
+            o.addProperty("rune_level", s.runeLevel);
+        }
         Paint.Packed paint = s.paint == null ? null : Paint.pack(s.paint);
         if (paint != null && paint.png().length <= 6 << 10) {
             JsonObject p = new JsonObject();
@@ -229,6 +233,11 @@ final class SharedLooks {
         if (Identifier.tryParse(pattern) != null && Identifier.tryParse(material) != null && !pattern.isEmpty() && !material.isEmpty()) {
             s.trimPattern = pattern;
             s.trimMaterial = material;
+        }
+        // Only a rune on the list; what it looks like is never sent.
+        if (Runes.get(str(o, "rune")) != null) {
+            s.rune = str(o, "rune");
+            s.runeLevel = o.has("rune_level") ? Runes.clamp(o.get("rune_level").getAsInt()) : 3;
         }
         if (o.has("paint")) {
             JsonObject p = o.getAsJsonObject("paint");
