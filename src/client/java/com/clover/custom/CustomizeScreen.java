@@ -126,6 +126,9 @@ public final class CustomizeScreen extends Screen {
     private final Runes.Fit runeFit;
     private final RunePreview runePreview = new RunePreview();
     private float runeScroll;
+    /** The rune chosen in the list, null for none, which only goes on the item with Apply. */
+    private Runes.Rune runePick;
+    private int runePickLevel = 3;
 
     // Blocks tab
     private final Field blockSearch;
@@ -153,6 +156,8 @@ public final class CustomizeScreen extends Screen {
         this.colourTarget = !dyeable() ? 1 : lastTarget >= 0 ? lastTarget : 0;
         this.looks = hasItem ? Looks.forItem(this.item) : null;
         this.runeFit = Runes.fit(this.item);
+        this.runePick = worn();
+        if (runePick != null) runePickLevel = wornLevel();
         this.slot = hasItem && !looks.carried() ? Customize.slot(this.item) : null;
         this.name = new Field(120, v -> { style().name = v.isBlank() ? null : v; Customize.changed(); });
         this.hex = new Field(7, this::typedHex);
@@ -2584,7 +2589,14 @@ public final class CustomizeScreen extends Screen {
 
     // ── runes tab ────────────────────────────────────────────────────────────
 
-    private static final int SHOW_W = 104;
+    private static final int RUNE_APPLY_W = 62, RUNE_LEVELS_W = 72;
+
+    private boolean runeWide() { return rw >= RUNE_LEVELS_W + 104 + RUNE_APPLY_W + 32; }
+    private int runeShowW() { return runeWide() ? 104 : 42; }
+    private int runeApplyX() { return rx + rw - 10 - RUNE_APPLY_W; }
+    private int runeShowX() { return runeApplyX() - 6 - runeShowW(); }
+    /** Whether Apply would change anything. */
+    private boolean runeReady() { return runePick != worn() || runePick != null && runePick.levels() > 1 && runePickLevel != wornLevel(); }
 
     /** A small panel gets closer rows and one line about the rune, so the list keeps its room. */
     private boolean runeSmall() { return rh < 240; }
@@ -2626,7 +2638,9 @@ public final class CustomizeScreen extends Screen {
         List<Runes.Rune> list = Runes.fitting(runeFit);
         Runes.Rune on = worn();
         int hot = runeAt(mx, my);
-        Runes.Rune about = hot > 0 ? list.get(hot - 1) : hot == 0 ? null : on;
+        Runes.Rune about = hot > 0 ? list.get(hot - 1) : hot == 0 ? null : runePick;
+        int aboutLevel = about == null ? 3 : about == runePick ? runePickLevel : about == on ? wornLevel() : 3;
+        boolean aboutOn = about == on && (about == null || about.levels() == 1 || aboutLevel == wornLevel());
 
         // The stage: whatever the rune plays on, with the rune playing.
         card(g, sx, sy, sw, sh, Theme.RADIUS);
@@ -2636,11 +2650,11 @@ public final class CustomizeScreen extends Screen {
             boolean over = over(sx, sy, sw, sh, mx, my);
             float turn = over ? (sx + sw / 2f - mx) / (sw / 2f) * 80f : runePreview.turn(about, runeFit);
             float yaw = anim("runeTurn").to(turn, 6f);
-            runePreview.draw(g, about, on == about ? wornLevel() : 3, runeFit, item, runeFit.worn() ? wearing() : null, yaw, sx + 2, sy + 2, sw - 4, sh - 38);
+            runePreview.draw(g, about, aboutLevel, runeFit, item, runeFit.worn() ? wearing() : null, yaw, sx + 2, sy + 2, sw - 4, sh - 38);
             g.nextStratum();
-            Draw.textCentered(g, font, about == null ? "No rune" : about.full(on == about ? wornLevel() : 3), sx + sw / 2, sy + sh - 32,
+            Draw.textCentered(g, font, about == null ? "No rune" : about.full(aboutLevel), sx + sw / 2, sy + sh - 32,
                     about == null ? Theme.muted() : about.rarity().colour);
-            Draw.textCentered(g, font, about != null && about != on ? "Click to put it on" : runeFit.worn() ? "Move the mouse here to turn" : about == null ? "" : "On this item",
+            Draw.textCentered(g, font, !aboutOn ? about == runePick ? about == null ? "Press Remove to take it off" : "Press Apply to put it on" : "Click to choose it" : runeFit.worn() ? "Move the mouse here to turn" : about == null ? "" : "On this item",
                     sx + sw / 2, sy + sh - 18, Theme.dim());
         }
 
@@ -2665,13 +2679,14 @@ public final class CustomizeScreen extends Screen {
                     int x = rx + 10 + i % runeCols() * (runeCellW() + 6), y = Math.round(top + i / runeCols() * runeRow() - scroll), w = runeCellW();
                     if (y + runeRow() < top || y > top + h) continue;
                     Runes.Rune r = i == 0 ? null : list.get(i - 1);
-                    boolean lit = r == on;
+                    boolean lit = r == runePick, wearing = r != null && r == on;
                     float t = anim("rune" + i).to(lit ? 1 : i == hot ? .5f : 0, Theme.EASE_FAST);
                     Draw.roundedRect(g, x, y, w, runeRow() - 3, 5, lit ? Draw.alpha(Theme.accent(), .2f) : Draw.lerp(Theme.surface(), Theme.hover(), Math.min(1, t * 2)));
                     if (lit) Draw.roundedRing(g, x, y, w, runeRow() - 3, 5, Theme.accent());
                     int c = r == null ? Theme.dim() : r.rarity().colour;
                     Draw.roundedRect(g, x + 8, y + (runeRow() - 9) / 2, 6, 6, 3, c);
-                    Draw.text(g, font, Draw.fit(font, r == null ? "No rune" : r.name(), w - 26), x + 20, y + (runeRow() - 11) / 2, Draw.lerp(Theme.muted(), Theme.text(), t));
+                    Draw.text(g, font, Draw.fit(font, r == null ? "No rune" : r.name(), w - (wearing ? 42 : 26)), x + 20, y + (runeRow() - 11) / 2, Draw.lerp(Theme.muted(), Theme.text(), t));
+                    if (wearing) Draw.textRight(g, font, "On", x + w - 7, y + (runeRow() - 11) / 2, Theme.accent());
                 }
             } finally {
                 g.disableScissor();
@@ -2682,7 +2697,7 @@ public final class CustomizeScreen extends Screen {
         // What it does, its level, and a way to see it for real.
         int fy = runeFootY();
         section(g, rx, fy, rw, runeFoot(), "");
-        String text = about != null ? about.looks() : runeFit == null ? "" : "Point at a rune to see it, and click to put it on.";
+        String text = about != null ? about.looks() : runeFit == null ? "" : "Point at a rune to see it, click to choose it, then press Apply.";
         int ty = fy + (runeSmall() ? 8 : 10);
         for (var line : font.split(Component.literal(text), rw - 24)) {
             if (ty > fy + (runeSmall() ? 10 : 24)) break;
@@ -2690,37 +2705,45 @@ public final class CustomizeScreen extends Screen {
             ty += 11;
         }
         int by = runeButtonsY();
-        if (on != null) {
-            if (on.levels() > 1) segmented(g, "runeLevel", rx + 10, by, 96, 18, new String[]{"I", "II", "III"}, wornLevel() - 1, 0b111, mx, my);
-            button(g, "runeShow", "Play it in game", rx + rw - 10 - SHOW_W, by, SHOW_W, 18, true, mx, my);
+        if (runeFit == null) return;
+        if (runePick != null) {
+            if (runePick.levels() > 1) segmented(g, "runeLevel", rx + 10, by, RUNE_LEVELS_W, 18, new String[]{"I", "II", "III"}, runePickLevel - 1, 0b111, mx, my);
+            button(g, "runeShow", runeWide() ? "Play it in game" : "Play", runeShowX(), by, runeShowW(), 18, true, mx, my);
         }
+        boolean ready = runeReady();
+        if (!ready && on == null) return;
+        float t = anim("runeApply").to(ready ? over(runeApplyX(), by, RUNE_APPLY_W, 18, mx, my) ? 1 : .8f : 0, Theme.EASE_FAST);
+        Draw.roundedRect(g, runeApplyX(), by, RUNE_APPLY_W, 18, 9, Draw.lerp(Theme.surface(), Draw.lerp(Theme.accent(), 0xFFFFFFFF, Math.max(0, t - .8f)), Math.min(1, t * 1.25f)));
+        Draw.textCentered(g, font, !ready ? "Applied" : runePick == null ? "Remove" : "Apply", runeApplyX() + RUNE_APPLY_W / 2, by + 5, ready ? Theme.bg() : Theme.dim());
     }
 
     private boolean clickRunesTab(int mx, int my) {
         if (runeFit == null) return false;
         int cell = runeAt(mx, my);
         if (cell >= 0) {
-            Runes.Rune r = cell == 0 ? null : Runes.fitting(runeFit).get(cell - 1), was = worn();
-            Customize.Style st = style();
-            st.rune = r == null || r == was ? null : r.id();
-            if (st.rune != null) st.runeLevel = 3;
-            Customize.changed();
+            Runes.Rune r = cell == 0 ? null : Runes.fitting(runeFit).get(cell - 1);
+            if (r != runePick) runePickLevel = r != null && r == worn() ? wornLevel() : 3;
+            runePick = r;
             return true;
         }
-        Runes.Rune on = worn();
         int by = runeButtonsY();
-        if (on == null) return false;
-        int level = on.levels() > 1 ? segmentAt(rx + 10, by, 96, 18, 3, mx, my) : -1;
-        if (level >= 0) {
-            style().runeLevel = level + 1;
+        if (runeReady() && over(runeApplyX(), by, RUNE_APPLY_W, 18, mx, my)) {
+            Customize.Style st = style();
+            st.rune = runePick == null ? null : runePick.id();
+            if (runePick != null) st.runeLevel = runePickLevel;
             Customize.changed();
             return true;
         }
-        if (over(rx + rw - 10 - SHOW_W, by, SHOW_W, 18, mx, my)) {
-            int at = wornLevel();
+        if (runePick == null) return false;
+        int level = runePick.levels() > 1 ? segmentAt(rx + 10, by, RUNE_LEVELS_W, 18, 3, mx, my) : -1;
+        if (level >= 0) {
+            runePickLevel = level + 1;
+            return true;
+        }
+        if (over(runeShowX(), by, runeShowW(), 18, mx, my)) {
             onClose();
             minecraft.gui.setScreen(null);
-            RuneWorld.demo(on, at);
+            RuneWorld.demo(runePick, runePickLevel);
             return true;
         }
         return false;

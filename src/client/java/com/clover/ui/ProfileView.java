@@ -28,6 +28,9 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.20.2", "Rune Apply button", List.of(
+                    "Click a rune to try it, then press Apply to put it on",
+                    "The rune an item has is marked On in the list")),
             new Release("v0.20.1", "Rune fixes", List.of(
                     "Runes show even when the game's Particles setting is Minimal or Decreased",
                     "Weapon runes play for ability kills on mobs that vanish as they die")),
