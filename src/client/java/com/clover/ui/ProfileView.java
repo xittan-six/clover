@@ -28,6 +28,9 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.20.1", "Rune fixes", List.of(
+                    "Runes show even when the game's Particles setting is Minimal or Decreased",
+                    "Weapon runes play for ability kills on mobs that vanish as they die")),
             new Release("v0.20.0", "Ask Clover", List.of(
                     "Type /ask and a question, like how to get Glacial Scythe the fastest way",
                     "Ask what farming a crop makes in an hour with your own farming fortune")),

@@ -254,6 +254,8 @@ final class RuneWorld {
             int id = e.getId();
             there.add(id);
             Hit was = HITS.get(id);
+            // An ability hurts without a hit of its own. Remembering it catches mobs that vanish as they die.
+            if (mob.hurtTime > 0 && using != null && tick - usedAt <= USED && !mob.isDeadOrDying() && e.distanceToSqr(mc.player) < NEAR * NEAR) was = hit(using, e);
             if (was != null) HITS.put(id, new Hit(was.on(), was.at(), e.getX(), e.getY(), e.getZ(), e.getBbWidth(), e.getBbHeight()));
             if (!mob.isDeadOrDying() || !DEAD.add(id)) continue;
             HITS.remove(id);
@@ -414,7 +416,8 @@ final class RuneWorld {
 
         @Override
         public void bit(RuneFx.Bit b, int colour, double x, double y, double z, double vx, double vy, double vz) {
-            if (!blinding(x, y, z)) in.addParticle(b.made.apply(colour), x, y, z, vx, vy, vz);
+            // Straight to the engine: the game's Particles setting would drop these, and runes have an amount of their own.
+            if (!blinding(x, y, z)) Minecraft.getInstance().particleEngine.createParticle(b.made.apply(colour), x, y, z, vx, vy, vz);
         }
 
         @Override
