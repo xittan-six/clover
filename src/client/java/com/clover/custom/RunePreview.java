@@ -30,6 +30,7 @@ import java.util.List;
 final class RunePreview implements RuneFx.Out {
 
     private static final class Mote {
+        /** The picture, or null for the game's dust, whose picture goes by its age. */
         String sprite;
         int colour, life, age;
         float size, fall;
@@ -62,6 +63,9 @@ final class RunePreview implements RuneFx.Out {
             default -> sway * 26;
         };
     }
+
+    /** Plays it from the start, for when what it is made of has changed. */
+    void restart() { playing = null; }
 
     void draw(GuiGraphicsExtractor g, Runes.Rune r, int level, Runes.Fit fit, ItemStack item, HumanoidRenderState you, float yaw,
               int x, int y, int w, int h) {
@@ -236,7 +240,8 @@ final class RunePreview implements RuneFx.Out {
             g.pose().pushMatrix();
             g.pose().translate((float) (cx + (x * cos - z * sin) * scale), (float) (floor - (y * Math.cos(tilt) - depth * Math.sin(tilt)) * scale));
             g.pose().scale((float) (size / 16), (float) (size / 16));
-            g.blit(RenderPipelines.GUI_TEXTURED, Identifier.parse(m.sprite), -8, -8, 0f, 0f, 16, 16, 16, 16, m.colour);
+            String sprite = m.sprite != null ? m.sprite : "textures/particle/generic_" + Math.clamp(7 - (int) ((m.age + partial) * 8 / m.life), 0, 7) + ".png";
+            g.blit(RenderPipelines.GUI_TEXTURED, Identifier.parse(sprite), -8, -8, 0f, 0f, 16, 16, 16, 16, m.colour);
             g.pose().popMatrix();
         }
     }
@@ -289,17 +294,20 @@ final class RunePreview implements RuneFx.Out {
 
     @Override
     public void dot(int colour, float size, int life, double x, double y, double z, double vx, double vy, double vz) {
-        add("clover:textures/particle/dot.png", colour, size, life, 0, x, y, z, vx, vy, vz);
+        if (RuneWorld.plain) add(null, colour, size * 1.25f, Math.max(6, life), 0, x, y, z, vx, vy, vz);
+        else add("clover:textures/particle/dot.png", colour, size, life, 0, x, y, z, vx, vy, vz);
     }
 
     @Override
     public void drop(int colour, float size, int life, float fall, double x, double y, double z, double vx, double vy, double vz) {
-        add("clover:textures/particle/dot.png", colour, size, life, fall, x, y, z, vx, vy, vz);
+        if (RuneWorld.plain) add("textures/block/redstone_block.png", 0x999999, .05f, life, fall, x, y, z, vx, vy, vz);
+        else add("clover:textures/particle/dot.png", colour, size, life, fall, x, y, z, vx, vy, vz);
     }
 
     @Override
     public void picture(String texture, float size, int life, float fall, double x, double y, double z, double vx, double vy, double vz) {
-        add("textures/" + texture + ".png", 0xFFFFFF, size, life, fall, x, y, z, vx, vy, vz);
+        // The game's item particles are crumbs, a quarter of the picture across.
+        add("textures/" + texture + ".png", 0xFFFFFF, RuneWorld.plain ? size * .55f : size, life, fall, x, y, z, vx, vy, vz);
     }
 
     /** The stage is silent: it would play the same bark every three seconds. */

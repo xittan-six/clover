@@ -7,10 +7,16 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ItemParticleOption;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.AtlasIds;
 import net.minecraft.resources.Identifier;
@@ -27,7 +33,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -53,6 +61,8 @@ import java.util.UUID;
 final class RuneWorld {
 
     static boolean show = true, sounds = true, firstPerson = true;
+    /** Whether shapes and items are made of the game's own dust and crumbs rather than Clover's dots and pictures. */
+    static boolean plain;
     static double amount = 100;
 
     /** How far off other players' runes are drawn, and how long after a hit a death still counts as yours. */
@@ -422,17 +432,31 @@ final class RuneWorld {
 
         @Override
         public void dot(int colour, float size, int life, double x, double y, double z, double vx, double vy, double vz) {
-            add(Speck.sprite("clover:dot"), colour, size, life, 0, x, y, z, vx, vy, vz);
+            // The game's dust fades in and out, so what is redrawn every other tick is left a little longer.
+            if (plain) game(new DustParticleOptions(colour & 0xFFFFFF, Math.clamp(size / .085f, .35f, 3f)), 1, Math.max(6, life), x, y, z, vx, vy, vz);
+            else add(Speck.sprite("clover:dot"), colour, size, life, 0, x, y, z, vx, vy, vz);
+        }
+
+        /** One of the game's own particles, kept to the speed and time the rune asks for. */
+        private void game(ParticleOptions what, float scale, int life, double x, double y, double z, double vx, double vy, double vz) {
+            if (blinding(x, y, z)) return;
+            Particle p = Minecraft.getInstance().particleEngine.createParticle(what, x, y, z, 0, 0, 0);
+            if (p == null) return;
+            p.setParticleSpeed(vx, vy, vz);
+            p.setLifetime(life);
+            p.scale(scale);
         }
 
         @Override
         public void drop(int colour, float size, int life, float fall, double x, double y, double z, double vx, double vy, double vz) {
-            add(Speck.sprite("clover:dot"), colour, size, life, fall, x, y, z, vx, vy, vz);
+            if (plain) game(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()), 1, life, x, y, z, vx, vy, vz);
+            else add(Speck.sprite("clover:dot"), colour, size, life, fall, x, y, z, vx, vy, vz);
         }
 
         @Override
         public void picture(String texture, float size, int life, float fall, double x, double y, double z, double vx, double vy, double vz) {
-            add(Speck.sprite(texture), 0xFFFFFF, size, life, fall, x, y, z, vx, vy, vz);
+            if (plain) game(new ItemParticleOption(ParticleTypes.ITEM, item(texture)), Math.max(1, size / .09f), Math.max(6, life), x, y, z, vx, vy, vz);
+            else add(Speck.sprite(texture), 0xFFFFFF, size, life, fall, x, y, z, vx, vy, vz);
         }
 
         private void add(TextureAtlasSprite sprite, int colour, float size, int life, float fall,
@@ -454,6 +478,11 @@ final class RuneWorld {
             in.addEntity(bolt);
             sound("entity.lightning_bolt.impact", .5f, 1f);
         }
+    }
+
+    /** The item a picture is of: "block/peony_top" is a peony. */
+    static Item item(String texture) {
+        return BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(texture.substring(texture.indexOf('/') + 1).replace("_top", "")));
     }
 
     static float strength(int level) {

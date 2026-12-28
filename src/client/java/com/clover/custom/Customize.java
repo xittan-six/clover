@@ -194,6 +194,8 @@ public final class Customize {
         }
         out.add(new Setting.Toggle("Show runes", "The effects of runes you put on in the customizer, and of other Clover players' runes.",
                 () -> RuneWorld.show, v -> RuneWorld.show = v));
+        out.add(new Setting.Toggle("Minecraft particles", "Makes every rune out of the game's own particles, more like Hypixel's, instead of Clover's dots and pictures. The Runes tab has a button for it too.",
+                () -> RuneWorld.plain, v -> RuneWorld.plain = v));
         out.add(new Setting.Slider("Rune amount", "How many particles runes make.", 25, 150, 5, () -> RuneWorld.amount, v -> RuneWorld.amount = v, "%"));
         out.add(new Setting.Toggle("Rune sounds", "The notes, barks and meows some weapon runes make.",
                 () -> RuneWorld.sounds, v -> RuneWorld.sounds = v));

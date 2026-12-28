@@ -2589,6 +2589,12 @@ public final class CustomizeScreen extends Screen {
 
     // ── runes tab ────────────────────────────────────────────────────────────
 
+    private static final String RUNE_PLAIN = "Minecraft particles";
+
+    /** The switch between Clover's particles and the game's, for every rune at once. */
+    private int runePlainW() { return font.width(RUNE_PLAIN) + 14; }
+    private int runePlainX() { return rx + rw - 10 - runePlainW(); }
+
     private static final int RUNE_APPLY_W = 62, RUNE_LEVELS_W = 72;
 
     private boolean runeWide() { return rw >= RUNE_LEVELS_W + 104 + RUNE_APPLY_W + 32; }
@@ -2660,7 +2666,10 @@ public final class CustomizeScreen extends Screen {
 
         // The list.
         section(g, rx, ry, rw, rh - runeFoot() - GAP, "");
-        Draw.text(g, font, runeFit == null ? "Runes" : "Runes for " + runeFit.many, rx + 12, ry + 10, Theme.text());
+        String head = runeFit == null ? "Runes" : "Runes for " + runeFit.many;
+        // A small panel has room for the button or the whole heading, not both.
+        if (rx + 12 + font.width(head) > runePlainX() - 6) head = "Runes";
+        Draw.text(g, font, head, rx + 12, ry + 10, Theme.text());
         if (runeFit == null) {
             int y = ry + 34;
             for (var line : font.split(Component.literal("Runes go on weapons, bows, axes, farming tools, helmets, chestplates and boots. Open the customizer on one of those."), rw - 24)) {
@@ -2668,7 +2677,7 @@ public final class CustomizeScreen extends Screen {
                 y += 11;
             }
         } else {
-            Draw.textRight(g, font, String.valueOf(list.size()), rx + rw - 14, ry + 10, Theme.dim());
+            toggleButton(g, "runePlain", RUNE_PLAIN, runePlainX(), ry + 6, runePlainW(), 16, RuneWorld.plain, true, mx, my);
             runeScroll = Math.max(0, Math.min(runeScroll, maxRuneScroll()));
             float scroll = anim("runeScroll").glide(runeScroll, 180);
             int top = runeListY(), h = runeListH();
@@ -2719,6 +2728,12 @@ public final class CustomizeScreen extends Screen {
 
     private boolean clickRunesTab(int mx, int my) {
         if (runeFit == null) return false;
+        if (over(runePlainX(), ry + 6, runePlainW(), 16, mx, my)) {
+            RuneWorld.plain = !RuneWorld.plain;
+            runePreview.restart();
+            com.clover.Config.save(com.clover.CloverClient.registry());
+            return true;
+        }
         int cell = runeAt(mx, my);
         if (cell >= 0) {
             Runes.Rune r = cell == 0 ? null : Runes.fitting(runeFit).get(cell - 1);
