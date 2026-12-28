@@ -42,7 +42,8 @@ much of each you carry and have in your sacks. Hypixel only shows what a sack ho
 each one once. After that Clover follows the [Sacks] lines in chat. The counts stay in `config/clover/`.
 
 The list is one total for everything you starred, down to what you collect, less what you already have made.
-It shows beside your inventory too. In Edit HUD, pull the side of the recipe list to lay it out sideways, or its corner to resize it.
+It shows beside your inventory too. The Enchanted button in the browser stops at enchanted items instead, like
+160 Enchanted Iron rather than 25,600 iron. In Edit HUD, pull the side of the recipe list to lay it out sideways, or its corner to resize it.
 
 ## Hypixel Pack Off
 A switch under Visual that hides Hypixel's own texture pack. The pack still loads, underneath the game's

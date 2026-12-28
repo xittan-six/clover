@@ -28,6 +28,9 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.17.2", "Enchanted forms", List.of(
+                    "The Enchanted button in the recipe browser shows the enchanted items a recipe takes",
+                    "Your total items list follows the same button")),
             new Release("v0.17.1", "Total items", List.of(
                     "Starred recipes show one total of everything to collect, on screen and in your inventory",
                     "In Edit HUD, pull the recipe list's side to lay it out sideways, or its corner to resize it")),

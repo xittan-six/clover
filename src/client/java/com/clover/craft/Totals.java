@@ -42,7 +42,7 @@ final class Totals {
         List<Item> items = new ArrayList<>();
         List<Line> lines = new ArrayList<>();
         boolean several = RecipeHud.favorites().size() > 1;
-        Breakdown all = new Breakdown(Materials::have);
+        Breakdown all = new Breakdown(Materials::have, RecipeHud.enchanted());
         for (RecipeHud.Favorite f : RecipeHud.favorites()) {
             Recipes.Recipe r = f.recipe();
             if (r == null) continue;

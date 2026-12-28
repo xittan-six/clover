@@ -2,6 +2,7 @@ package com.clover.ui;
 
 import com.clover.SkyBlock;
 import com.clover.Text;
+import com.clover.craft.Breakdown;
 import com.clover.craft.Materials;
 import com.clover.craft.RecipeHud;
 import com.clover.craft.Recipes;
@@ -17,6 +18,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -36,7 +38,7 @@ public final class RecipeScreen extends Screen {
     private final Screen parent;
     private final Deque<String> back = new ArrayDeque<>();
     private final Anim[] tabHover = {new Anim(), new Anim(), new Anim()};
-    private final Anim searchHover = new Anim(), starHover = new Anim(), backHover = new Anim(), glide = new Anim(), barHot = new Anim();
+    private final Anim searchHover = new Anim(), starHover = new Anim(), backHover = new Anim(), formHover = new Anim(), glide = new Anim(), barHot = new Anim();
     private final Draw.Caret caret = new Draw.Caret();
     private final Chrome.Tip tip = new Chrome.Tip();
     private List<Recipes.Entry> shown = List.of();
@@ -248,12 +250,24 @@ public final class RecipeScreen extends Screen {
         }
         y += Math.max(rows, 2) * CELL + 8;
 
-        Map<String, Long> materials = r.materials(times);
+        Map<String, Long> materials = RecipeHud.enchanted() ? enchanted(r) : r.materials(times);
         long ready = materials.entrySet().stream().filter(m -> Materials.have(m.getKey()) >= m.getValue()).count();
-        Draw.text(g, font, "Materials", x, y, Theme.label());
-        Draw.textRight(g, font, ready == materials.size() ? "You have everything" : ready + " of " + materials.size() + " ready", right, y,
-                ready == materials.size() ? Theme.pos() : Theme.muted());
-        y += 13;
+        Draw.text(g, font, "Materials", x, y + 4, Theme.label());
+        int bx = x + font.width("Materials") + 8, bw = font.width("Enchanted") + 14;
+        boolean overForm = Chrome.contains(bx, y, bw, 16, mx, my);
+        formHover.to(overForm ? 1 : 0, Theme.EASE_FAST);
+        Chrome.button(g, font, formHover, bx, y, bw, 16, "Enchanted", RecipeHud.enchanted());
+        spots.add(new Spot(bx, y, bw, 16, () -> {
+            RecipeHud.enchanted(!RecipeHud.enchanted());
+            UiSounds.toggled(RecipeHud.enchanted());
+            materialScroll = 0;
+        }));
+        if (overForm) tip.offer("form", RecipeHud.enchanted() ? "Show what goes in the recipe" : "Show the enchanted items it takes in all");
+        boolean done = ready == materials.size();
+        String state = done ? "You have everything" : ready + " of " + materials.size() + " ready";
+        if (font.width(state) > right - bx - bw - 6) state = ready + "/" + materials.size();
+        Draw.textRight(g, font, state, right, y + 4, done ? Theme.pos() : Theme.muted());
+        y += 20;
         int bottom = py() + ph() - PAD;
         if (SkyBlock.here() && !Materials.sacksSeen()) {
             List<String> lines = Draw.wrap(font, "Open each of your sacks once, so Clover can count what is in them.", w, 2);
@@ -287,6 +301,13 @@ public final class RecipeScreen extends Screen {
     }
 
     private int materialsTop;
+
+    /** Everything it takes, each step broken down as far as an enchanted item. */
+    private Map<String, Long> enchanted(Recipes.Recipe r) {
+        Map<String, Long> out = new LinkedHashMap<>();
+        for (Breakdown.Total t : new Breakdown(Materials::have, true).add(r, times).totals()) out.put(t.id(), t.need());
+        return out;
+    }
 
     /** Its rarity's colour, lifted a little: the game's dark blue and purple are hard to read on a panel. */
     private static int colour(Recipes.Entry e) {

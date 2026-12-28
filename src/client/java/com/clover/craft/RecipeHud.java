@@ -51,7 +51,7 @@ public final class RecipeHud {
     }
 
     private static final List<Favorite> FAVORITES = new ArrayList<>();
-    private static boolean enabled = true, onScreen = true, totals = true, missing, loaded;
+    private static boolean enabled = true, onScreen = true, totals = true, enchanted, missing, loaded;
 
     public static Module module() {
         return new Module(ID, "Recipes", "Look up any recipe, and star items to see the total of everything they take.", "Inventory",
@@ -62,6 +62,8 @@ public final class RecipeHud {
                         + "In Edit HUD, pull the list's side to lay it out sideways, or its corner to change its size."),
                 new Setting.Toggle("Total items", "Adds up everything your starred items take, down to what you collect. Off lists each item's own materials.",
                         () -> totals, v -> { totals = v; Totals.changed(); }),
+                new Setting.Toggle("Enchanted forms", "Total items stops at enchanted items, like 160 Enchanted Iron rather than 25,600 iron. The Enchanted button in the recipe browser is the same switch.",
+                        () -> enchanted, RecipeHud::enchanted),
                 new Setting.Toggle("Show on your screen", "Keeps the list on your HUD.", () -> onScreen, v -> onScreen = v),
                 new Setting.Toggle("Show in your inventory", "Shows the list beside your inventory. Click a material to open its recipe.",
                         () -> RecipePanel.enabled, v -> RecipePanel.enabled = v),
@@ -72,6 +74,13 @@ public final class RecipeHud {
     static boolean enabled() { return enabled; }
 
     static boolean totals() { return totals; }
+
+    public static boolean enchanted() { return enchanted; }
+
+    public static void enchanted(boolean on) {
+        enchanted = on;
+        Totals.changed();
+    }
 
     static boolean onlyMissing() { return missing; }
 

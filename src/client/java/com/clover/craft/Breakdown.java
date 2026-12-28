@@ -32,7 +32,13 @@ public final class Breakdown {
     private final Map<String, Long> totals = new LinkedHashMap<>();
     private int steps;
 
-    public Breakdown(ToLongFunction<String> stock) { this.stock = stock; }
+    /** Stop at enchanted items, for 160 Enchanted Iron rather than 25,600 iron. */
+    private final boolean enchanted;
+
+    public Breakdown(ToLongFunction<String> stock, boolean enchanted) {
+        this.stock = stock;
+        this.enchanted = enchanted;
+    }
 
     public Breakdown add(Recipes.Recipe recipe, int times) {
         path.add(recipe.result());
@@ -77,7 +83,7 @@ public final class Breakdown {
 
     /** How to craft this material, or null for one that is collected. */
     private Recipes.Recipe how(String id) {
-        if (COLLECTED.contains(id)) return null;
+        if (COLLECTED.contains(id) || enchanted && Recipes.known(id).plain().startsWith("Enchanted ")) return null;
         for (Recipes.Recipe r : Recipes.of(id))
             if (!unpacks(r) && r.materials(1).keySet().stream().noneMatch(path::contains) && !r.materials(1).containsKey(id)) return r;
         return null;
