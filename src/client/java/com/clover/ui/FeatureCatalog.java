@@ -60,6 +60,7 @@ public final class FeatureCatalog {
         c.single("chat.drops", "Chat & Alerts");
         c.single("qol.copychat", "Chat & Alerts");
         c.single("chat.spam", "Chat & Alerts");
+        c.single("dungeon.partyHealth", "Dungeons");
         c.single("hud.commissions", "Mining");
         c.single("hud.powder", "Mining");
         c.single("hud.forge", "Mining");

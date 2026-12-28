@@ -146,6 +146,7 @@ public class CloverClient implements ClientModInitializer {
             registry.add(CopyChat.module());
             registry.add(ChatSpam.module());
             registry.add(com.clover.events.BeachBallHelper.module());
+            registry.add(com.clover.dungeon.PartyHealth.module());
             registry.add(MiningHud.commissions());
             registry.add(MiningHud.powder());
             registry.add(MiningHud.forge());
@@ -194,6 +195,7 @@ public class CloverClient implements ClientModInitializer {
         StorageSearch.init();
         com.clover.storage.StorageView.init();
         SnapshotStore.init();
+        com.clover.dungeon.PartyHealth.init();
         MiningHud.init();
         com.clover.rift.RiftGuide.init();
         com.clover.update.Updater.init();

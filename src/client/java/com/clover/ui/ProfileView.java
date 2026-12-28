@@ -28,6 +28,9 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.18.0", "Party health", List.of(
+                    "Your dungeon teammates' health on your screen, under Dungeons",
+                    "A warning when a teammate gets low")),
             new Release("v0.17.2", "Enchanted forms", List.of(
                     "The Enchanted button in the recipe browser shows the enchanted items a recipe takes",
                     "Your total items list follows the same button")),

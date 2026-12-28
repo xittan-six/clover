@@ -45,6 +45,11 @@ The list is one total for everything you starred, down to what you collect, less
 It shows beside your inventory too. The Enchanted button in the browser stops at enchanted items instead, like
 160 Enchanted Iron rather than 25,600 iron. In Edit HUD, pull the side of the recipe list to lay it out sideways, or its corner to resize it.
 
+## Party Health
+In a dungeon, each teammate gets a row with their health, and it turns red with a warning when they are low.
+It reads the health Hypixel already puts on the sidebar. Hypixel doesn't say what a teammate's full health is,
+so a bar is full at the most they had this run. You can move it and lay it out sideways in Edit HUD.
+
 ## Hypixel Pack Off
 A switch under Visual that hides Hypixel's own texture pack. The pack still loads, underneath the game's
 textures and your own packs, and items get back the look they had before it. Items that came out after the

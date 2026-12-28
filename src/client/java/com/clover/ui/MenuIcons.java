@@ -93,6 +93,7 @@ final class MenuIcons {
             case ModuleRegistry.FAVORITES -> 1;
             case "Profile" -> USER;
             case "Mining" -> 5;
+            case "Dungeons" -> 25;
             case "The End" -> EYE;
             case "Rift" -> MOVE;
             case "Year of the Seal" -> CALENDAR;

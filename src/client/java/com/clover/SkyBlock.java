@@ -31,7 +31,7 @@ public final class SkyBlock {
     private static final long EVERY_MS = 250;
 
     private static boolean here;
-    private static List<String> sidebar = List.of(), tab = List.of(), tabColoured = List.of();
+    private static List<String> sidebar = List.of(), sidebarColoured = List.of(), tab = List.of(), tabColoured = List.of();
     private static String place = "", area = "";
     private static Object level;
     private static long readAt;
@@ -55,7 +55,7 @@ public final class SkyBlock {
         Objective objective = board.getDisplayObjective(DisplaySlot.SIDEBAR);
         here = objective != null && Text.plain(objective.getDisplayName()).toUpperCase(Locale.ROOT).contains("SKYBLOCK");
         if (!here) {
-            sidebar = tab = tabColoured = List.of();
+            sidebar = sidebarColoured = tab = tabColoured = List.of();
             place = area = "";
             return;
         }
@@ -63,7 +63,8 @@ public final class SkyBlock {
         board.listPlayerScores(objective).stream().filter(e -> !e.isHidden())
                 .sorted(Comparator.comparingInt(PlayerScoreEntry::value).reversed())
                 .forEach(e -> lines.add(line(board, e)));
-        sidebar = List.copyOf(lines);
+        sidebarColoured = List.copyOf(lines);
+        sidebar = lines.stream().map(l -> Text.strip(l).trim()).toList();
         readTab(mc);
         place = "";
         for (String line : sidebar) {
@@ -83,8 +84,8 @@ public final class SkyBlock {
      */
     private static String line(Scoreboard board, PlayerScoreEntry entry) {
         PlayerTeam team = board.getPlayersTeam(entry.owner());
-        String text = team == null ? "" : Text.plain(Component.empty().append(team.getPlayerPrefix()).append(team.getPlayerSuffix()));
-        return text.isEmpty() ? Text.plain(entry.ownerName()) : text;
+        String text = team == null ? "" : Text.legacy(Component.empty().append(team.getPlayerPrefix()).append(team.getPlayerSuffix()));
+        return Text.strip(text).isBlank() ? Text.legacy(entry.ownerName()) : text;
     }
 
     private static void readTab(Minecraft mc) {
@@ -109,7 +110,7 @@ public final class SkyBlock {
 
     private static void clear() {
         here = false;
-        sidebar = tab = tabColoured = List.of();
+        sidebar = sidebarColoured = tab = tabColoured = List.of();
         place = area = "";
         level = null;
         readAt = 0;
@@ -120,6 +121,8 @@ public final class SkyBlock {
     /** In SkyBlock, rather than a lobby or another game. */
     public static boolean here() { return here; }
     public static List<String> sidebar() { return sidebar; }
+    /** The same lines with their colours as section codes. */
+    public static List<String> sidebarColoured() { return sidebarColoured; }
     public static List<String> tab() { return tab; }
     public static List<String> tabColoured() { return tabColoured; }
     /** The small place on the sidebar: "Village", "Royal Mines". Empty when unknown. */
