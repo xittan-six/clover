@@ -2,10 +2,8 @@ package com.clover.dungeon;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -21,10 +19,12 @@ record DungeonGrid(byte[] colours, int offX, int offZ, int size, int dx, int dz)
     static final int DOOR_Y = 69;
 
     record Cell(int x, int z) { }
-    /** The middle of a doorway, in world blocks. */
-    record Door(int x, int z) { }
-    /** The rooms to go through, each as its cells, and the door out of each but the last. */
-    record Way(List<Set<Cell>> rooms, List<Door> doors) { }
+    /** The middle of a doorway, in world blocks, and the two rooms it is between. */
+    record Door(int x, int z, int a, int b) {
+        boolean of(int room) { return a == room || b == room; }
+    }
+    /** The rooms, each as its cells, the doors between them, and which room is the one to get to. */
+    record Way(List<Set<Cell>> rooms, List<Door> doors, int goal) { }
 
     static int world(double at) { return Math.floorDiv((int) Math.floor(at) + 8, ROOM); }
 
@@ -60,27 +60,21 @@ record DungeonGrid(byte[] colours, int offX, int offZ, int size, int dx, int dz)
         return out;
     }
 
-    /** Through as few cells as it takes, or null while the map doesn't show a way. */
+    /** Every room that can be reached from here, or null while the map shows no way to the other cell. */
     Way way(Cell from, Cell to) {
-        Map<Cell, Cell> came = new HashMap<>();
-        came.put(from, from);
-        ArrayDeque<Cell> next = new ArrayDeque<>(List.of(from));
-        while (!next.isEmpty() && !came.containsKey(to)) {
-            Cell c = next.poll();
-            for (Cell n : beside(c, false)) if (came.putIfAbsent(n, c) == null) next.add(n);
-        }
-        if (!came.containsKey(to)) return null;
-        List<Cell> cells = new ArrayList<>(List.of(to));
-        while (!cells.getFirst().equals(from)) cells.addFirst(came.get(cells.getFirst()));
         List<Set<Cell>> rooms = new ArrayList<>(List.of(whole(from)));
         List<Door> doors = new ArrayList<>();
-        for (int i = 1; i < cells.size(); i++) {
-            Cell a = cells.get(i - 1), b = cells.get(i);
-            if (rooms.getLast().contains(b)) continue;
+        for (int i = 0; i < rooms.size(); i++) for (Cell a : rooms.get(i)) for (Cell b : beside(a, false)) {
+            if (rooms.get(i).contains(b)) continue;
+            int other = 0;
+            while (other < rooms.size() && !rooms.get(other).contains(b)) other++;
+            if (other == rooms.size()) rooms.add(whole(b));
+            // From the other side it has been seen already.
+            if (other < i) continue;
             int x = Math.min(cornerX(a), cornerX(b)), z = Math.min(cornerZ(a), cornerZ(b));
-            doors.add(a.z == b.z ? new Door(x + 31, z + 15) : new Door(x + 15, z + 31));
-            rooms.add(whole(b));
+            doors.add(a.z == b.z ? new Door(x + 31, z + 15, i, other) : new Door(x + 15, z + 31, i, other));
         }
-        return new Way(rooms, doors);
+        for (int i = 0; i < rooms.size(); i++) if (rooms.get(i).contains(to)) return new Way(rooms, doors, i);
+        return null;
     }
 }
