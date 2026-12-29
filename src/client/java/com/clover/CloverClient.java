@@ -203,6 +203,7 @@ public class CloverClient implements ClientModInitializer {
         StorageSearch.init();
         com.clover.storage.StorageView.init();
         SnapshotStore.init();
+        com.clover.storage.Equipment.init();
         com.clover.dungeon.PartyHealth.init();
         MiningHud.init();
         com.clover.mining.RaffleTickets.init();

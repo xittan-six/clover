@@ -28,6 +28,9 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.20.5", "Equipment in the Armor Display", List.of(
+                    "Your necklace, cloak, belt and gloves show with your armor",
+                    "Open Stats & Equipment once and Clover remembers them for that profile")),
             new Release("v0.20.4", "Talismans, Museum and Dwarven Mines", List.of(
                     "Type /talismans for the easiest ones to get, or open your Accessory Bag",
                     "The Museum menu lists what you're missing and what you can craft",
