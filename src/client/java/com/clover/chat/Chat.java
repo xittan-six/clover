@@ -56,7 +56,7 @@ import java.util.function.Function;
  *
  * They go through Clover's own server and never through the game's chat, so nothing is typed or sent on
  * Hypixel. The server only knows accounts by id: names are looked up here, so nobody can call
- * themselves someone else.
+ * themselves someone else. In a group are only those who said yes to a friend asking them in.
  */
 public final class Chat {
     private Chat() { }
@@ -73,22 +73,70 @@ public final class Chat {
 
     public enum State { FRIEND, ASKED, ASKING, BLOCKED }
 
-    public static final class Person {
+    /** What was written with a friend, or in a group. */
+    public abstract static sealed class Talk permits Person, Group {
         public final UUID id;
         /** Null until it has been looked up. */
         public String name;
-        /** Null for someone who isn't a friend any more. */
-        public State state;
         public int unread;
         public final List<Line> lines = new ArrayList<>();
+
+        Talk(UUID id) { this.id = id; }
+
+        public String shown() { return name == null ? "…" : name; }
+        public long last() { return lines.isEmpty() ? 0 : lines.getLast().at; }
+        /** Whether you can write there. */
+        public abstract boolean writable();
+        /** Where it goes in the list. */
+        abstract int rank();
+    }
+
+    public static final class Person extends Talk {
+        /** Null for someone who isn't a friend any more. */
+        public State state;
         private boolean looking;
         private ResolvableProfile face;
 
-        Person(UUID id) { this.id = id; }
+        Person(UUID id) { super(id); }
 
-        public String shown() { return name == null ? "…" : name; }
+        @Override public boolean writable() { return state == State.FRIEND; }
+        @Override int rank() { return switch (state) { case ASKING -> 0; case FRIEND -> 2; case ASKED -> 3; case BLOCKED -> 4; }; }
         public ResolvableProfile face() { return face == null ? face = ResolvableProfile.createUnresolved(id) : face; }
-        public long last() { return lines.isEmpty() ? 0 : lines.getLast().at; }
+    }
+
+    /** The most a group can hold, like the server's. */
+    public static final int MOST_MEMBERS = 16, LONGEST_NAME = 24;
+
+    public static final class Group extends Talk {
+        /** False before the server says you are in it or asked, and after. */
+        public boolean here;
+        /** Who asks you in; null once you are in. */
+        public Person by;
+        public UUID owner;
+        /** Everyone, you too, and whether they are in or were only asked. */
+        public final Map<UUID, Boolean> members = new LinkedHashMap<>();
+        /** So that a new one isn't at the bottom of the list. */
+        private long since;
+
+        Group(UUID id) { super(id); }
+
+        @Override public boolean writable() { return here && by == null; }
+        @Override int rank() { return by != null ? 1 : 2; }
+        @Override public long last() { return Math.max(since, super.last()); }
+        public boolean owned() { return me != null && me.equals(owner); }
+        /** The others who are in it. */
+        public List<Person> others() { return members.entrySet().stream().filter(e -> e.getValue() && !e.getKey().equals(me)).map(e -> person(e.getKey())).toList(); }
+
+        private void read(JsonObject o) {
+            boolean was = writable();
+            here = true;
+            name = o.get("name").getAsString().replaceAll("[\\p{Cntrl}§]", " ");
+            owner = UUID.fromString(o.get("owner").getAsString());
+            by = o.get("state").getAsString().equals("in") ? null : person(UUID.fromString(o.get("by").getAsString()));
+            members.clear();
+            for (var e : o.getAsJsonObject("members").entrySet()) members.put(UUID.fromString(e.getKey()), e.getValue().getAsString().equals("in"));
+            if (!was && writable() && lines.isEmpty()) since = System.currentTimeMillis();
+        }
     }
 
     public enum Sent { SENDING, WAITING, THERE, FAILED }
@@ -97,6 +145,8 @@ public final class Chat {
         public final String id, text;
         public final boolean mine, picture;
         public final long at;
+        /** Who wrote it, unless you did. */
+        public UUID from;
         public Sent sent = Sent.SENDING;
         /** Words for why it did not go. */
         public String why = "";
@@ -118,28 +168,37 @@ public final class Chat {
     }
 
     private static final Map<UUID, Person> PEOPLE = new LinkedHashMap<>();
+    private static final Map<UUID, Group> GROUPS = new LinkedHashMap<>();
     private static UUID me;
     private static boolean dirty;
     private static long savedAt;
 
     public static Person person(UUID id) { return PEOPLE.computeIfAbsent(id, Person::new); }
 
-    /** Requests first, then friends by who wrote last. */
-    public static List<Person> people() {
-        return PEOPLE.values().stream().filter(p -> p.state != null).sorted(Comparator.comparing((Person p) -> switch (p.state) {
-            case ASKING -> 0;
-            case FRIEND -> 1;
-            case ASKED -> 2;
-            case BLOCKED -> 3;
-        }).thenComparing(p -> -p.last()).thenComparing(p -> p.shown().toLowerCase())).toList();
+    private static Group group(UUID id) { return GROUPS.computeIfAbsent(id, Group::new); }
+
+    /** You, for a list of who is in a group. */
+    public static boolean you(UUID id) { return id.equals(me); }
+
+    /** Friends and groups: what waits for an answer first, then by where something was written last. */
+    public static List<Talk> talks() {
+        List<Talk> all = new ArrayList<>(people());
+        for (Group g : GROUPS.values()) if (g.here) all.add(g);
+        all.sort(Comparator.comparingInt(Talk::rank).thenComparing(t -> -t.last()).thenComparing(t -> t.shown().toLowerCase()));
+        return all;
     }
 
-    public static int unread() { return PEOPLE.values().stream().filter(p -> p.state == State.FRIEND).mapToInt(p -> p.unread).sum(); }
+    /** Requests first, then friends by who wrote last. */
+    public static List<Person> people() {
+        return PEOPLE.values().stream().filter(p -> p.state != null).sorted(Comparator.comparingInt(Person::rank).thenComparing(p -> -p.last()).thenComparing(p -> p.shown().toLowerCase())).toList();
+    }
+
+    public static int unread() { return talks().stream().filter(Talk::writable).mapToInt(t -> t.unread).sum(); }
 
     // -- the module ------------------------------------------------------------------------
 
     public static Module module() {
-        return new Module("chat.messages", "Messages", "Text other Clover players. Messages, pictures and GIFs pop up at the bottom right.", "Chat & Alerts",
+        return new Module("chat.messages", "Messages", "Text other Clover players, alone or in groups. Messages, pictures and GIFs pop up at the bottom right.", "Chat & Alerts",
                 () -> enabled, v -> { enabled = v; if (!v) leave(); nextTry = 0; }, List.of(
                 new Setting.KeyAction("chat.messages.open", "Messages key", "Opens your messages.", "Open", () -> open(null)),
                 new Setting.Toggle("Pop up new messages", "Shows them at the bottom right for a moment.", () -> popups, v -> popups = v),
@@ -148,9 +207,9 @@ public final class Chat {
                 new Setting.Toggle("Message sound", "A soft note when one comes in.", () -> sound, v -> sound = v),
                 new Setting.Toggle("Friend requests", "Off, and nobody new can ask to be your friend.", () -> askable, v -> { askable = v; say("closed", null, "on", !v); }),
                 new Setting.Toggle("Keep messages", "Remembers your last messages on this computer. Pictures are only kept until you close the game.", () -> keep, v -> { keep = v; dirty = true; }),
-                new Setting.Note("How to use it", () -> "Type /messages, or /cmsg and a name and your message. /cr answers whoever wrote last. You both need Clover, and you both have to say yes before either can write."),
+                new Setting.Note("How to use it", () -> "Type /messages, or /cmsg and a name and your message. /cr answers where someone wrote last. You both need Clover, and you both have to say yes before either can write. New group, in Messages, asks your friends into one."),
                 new Setting.Note("Connection", Chat::status),
-                new Setting.Note("Privacy", () -> "Messages go through Clover's own server, not Hypixel. They are deleted there once they reach your friend, or after a week. "
+                new Setting.Note("Privacy", () -> "Messages go through Clover's own server, not Hypixel. They are deleted there once they arrive, or after a week. "
                         + "They are not end-to-end encrypted, so don't send passwords or anything you need to keep secret.")));
     }
 
@@ -165,7 +224,7 @@ public final class Chat {
 
     public static boolean connected() { return socket != null; }
 
-    public static void open(Person who) {
+    public static void open(Talk who) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) mc.gui.setScreen(new MessagesScreen(mc.gui.screen() instanceof MessagesScreen ? null : mc.gui.screen(), who));
     }
@@ -177,35 +236,38 @@ public final class Chat {
             dispatcher.register(ClientCommands.literal("messages").executes(c -> { Minecraft.getInstance().schedule(() -> open(null)); return 1; }));
             dispatcher.register(ClientCommands.literal("cmsg").executes(c -> { Minecraft.getInstance().schedule(() -> open(null)); return 1; })
                     .then(ClientCommands.argument("name", StringArgumentType.word()).suggests((c, b) -> {
-                        for (Person p : people()) if (p.state == State.FRIEND && p.name != null && p.name.toLowerCase().startsWith(b.getRemainingLowerCase())) b.suggest(p.name);
+                        for (Talk t : talks()) if (t.writable() && t.name != null && typed(t).matches("[\\w.+-]+") && typed(t).toLowerCase().startsWith(b.getRemainingLowerCase())) b.suggest(typed(t));
                         return b.buildFuture();
                     }).executes(c -> {
                         String name = StringArgumentType.getString(c, "name");
-                        Minecraft.getInstance().schedule(() -> { Person p = friend(name); if (p != null) open(p); });
+                        Minecraft.getInstance().schedule(() -> { Talk p = friend(name); if (p != null) open(p); });
                         return 1;
                     }).then(ClientCommands.argument("message", StringArgumentType.greedyString()).executes(c -> {
-                        Person p = friend(StringArgumentType.getString(c, "name"));
+                        Talk p = friend(StringArgumentType.getString(c, "name"));
                         if (p != null) quick(p, StringArgumentType.getString(c, "message"));
                         return 1;
                     }))));
             dispatcher.register(ClientCommands.literal("cr").then(ClientCommands.argument("message", StringArgumentType.greedyString()).executes(c -> {
-                Person p = lastWrote == null ? null : PEOPLE.get(lastWrote);
-                if (p == null || p.state != State.FRIEND) tell("Nobody has written to you yet.");
+                Talk p = lastWrote;
+                if (p == null || !p.writable()) tell("Nobody has written to you yet.");
                 else quick(p, StringArgumentType.getString(c, "message"));
                 return 1;
             })));
         });
     }
 
-    private static UUID lastWrote;
+    private static Talk lastWrote;
 
-    private static Person friend(String name) {
-        for (Person p : PEOPLE.values()) if (p.state == State.FRIEND && name.equalsIgnoreCase(p.name)) return p;
-        tell(name + " isn't in your Clover friends. Type /messages to add them.");
+    /** A group's name can have spaces, and a command's first word can't. */
+    private static String typed(Talk t) { return t.shown().replace(" ", ""); }
+
+    private static Talk friend(String name) {
+        for (Talk t : talks()) if (t.writable() && name.equalsIgnoreCase(typed(t))) return t;
+        tell(name + " isn't one of your Clover friends or groups. Type /messages to add them.");
         return null;
     }
 
-    private static void quick(Person p, String text) {
+    private static void quick(Talk p, String text) {
         send(p, text);
         tell("To " + p.shown() + ": " + text);
     }
@@ -255,6 +317,7 @@ public final class Chat {
             }
         } else if (!connecting && now >= nextTry) connect(mc);
         for (Person p : PEOPLE.values()) if (p.state != null && p.name == null && !p.looking) look(mc, p);
+        for (Group g : GROUPS.values()) if (g.here) for (UUID m : g.members.keySet()) if (!m.equals(id) && person(m).name == null && !person(m).looking) look(mc, person(m));
     }
 
     private static void connect(Minecraft mc) {
@@ -309,7 +372,7 @@ public final class Chat {
         socket = null;
         again();
         // Whatever was on its way may or may not have got there.
-        for (Person p : PEOPLE.values()) for (Line l : p.lines) if (l.mine && !l.picture && l.sent == Sent.SENDING) fail(l, "Not sent, the connection dropped");
+        for (Talk t : talks()) for (Line l : t.lines) if (l.mine && !l.picture && l.sent == Sent.SENDING) fail(l, "Not sent, the connection dropped");
     }
 
     private static void leave() {
@@ -329,7 +392,8 @@ public final class Chat {
         o.addProperty("t", what);
         if (who != null) o.addProperty("who", who.toString());
         for (int i = 0; i < more.length; i += 2) {
-            if (more[i + 1] instanceof Boolean b) o.addProperty((String) more[i], b);
+            if (more[i + 1] instanceof JsonElement e) o.add((String) more[i], e);
+            else if (more[i + 1] instanceof Boolean b) o.addProperty((String) more[i], b);
             else o.addProperty((String) more[i], (String) more[i + 1]);
         }
         raw(o.toString());
@@ -387,6 +451,12 @@ public final class Chat {
                     JsonObject people = o.getAsJsonObject("people");
                     for (Person p : PEOPLE.values()) if (!people.has(p.id.toString())) p.state = null;
                     for (var e : people.entrySet()) person(UUID.fromString(e.getKey())).state = state(e.getValue());
+                    for (Group g : GROUPS.values()) g.here = false;
+                    for (JsonElement g : o.has("groups") ? o.getAsJsonArray("groups") : new JsonArray()) group(UUID.fromString(g.getAsJsonObject().get("id").getAsString())).read(g.getAsJsonObject());
+                    for (Group g : List.copyOf(GROUPS.values())) if (!g.here) {
+                        GROUPS.remove(g.id);
+                        gone(g);
+                    }
                     if (o.get("closed").getAsBoolean() == askable) say("closed", null, "on", !askable);
                 }
                 case "person" -> {
@@ -396,15 +466,17 @@ public final class Chat {
                     if (who.state == State.ASKING && was != State.ASKING) called(who, p -> Popups.note(p, "Wants to be friends. Type /messages to answer."));
                     if (who.state == State.FRIEND && was == State.ASKED) called(who, p -> Popups.note(p, "You are now friends. Say hi!"));
                 }
+                case "group" -> grouped(UUID.fromString(o.get("id").getAsString()), o);
                 case "message" -> message(who, o);
                 case "sent" -> {
                     String id = o.get("id").getAsString();
-                    for (Line l : who.lines) if (l.mine && l.id.equals(id)) {
+                    Talk in = o.has("group") ? group(UUID.fromString(o.get("group").getAsString())) : who;
+                    for (Line l : in.lines) if (l.mine && l.id.equals(id)) {
                         if (o.has("error")) fail(l, words(o.get("error").getAsString()));
                         else l.sent = o.has("there") && o.get("there").getAsBoolean() ? Sent.THERE : Sent.WAITING;
                     }
                 }
-                case "no" -> notice(who == null ? "That didn't work" : switch (o.get("why").getAsString()) {
+                case "no" -> notice(o.get("what").getAsString().startsWith("group") ? groupWords(who, o.get("why").getAsString()) : who == null ? "That didn't work" : switch (o.get("why").getAsString()) {
                     case "none" -> who.shown() + " hasn't used Clover's messages yet";
                     case "closed" -> who.shown() + " isn't taking friend requests";
                     case "full" -> "There is no room for more friends";
@@ -429,9 +501,47 @@ public final class Chat {
         };
     }
 
+    private static String groupWords(Person who, String why) {
+        return switch (why) {
+            case "friend" -> "Only friends can be asked into a group";
+            case "full" -> "The group is full";
+            case "groups" -> who == null ? "You are in too many groups" : who.shown() + " is in too many groups";
+            case "slow" -> "That was a lot at once. Try again later";
+            case "over", "gone" -> "That group is gone";
+            default -> "That didn't work";
+        };
+    }
+
+    private static void grouped(UUID id, JsonObject o) {
+        if (o.get("group").isJsonNull()) {
+            Group g = GROUPS.remove(id);
+            if (g == null) return;
+            // Leaving takes it off the list right away, so this one was not your doing.
+            if (g.writable()) notice("You aren't in " + g.shown() + " any more");
+            gone(g);
+            return;
+        }
+        Group g = group(id);
+        boolean asked = g.here && g.by != null;
+        g.read(o.getAsJsonObject("group"));
+        if (g.by != null && !asked) called(g.by, p -> Popups.note(p, "Asks you to join " + g.shown() + ". Type /messages to answer."));
+        if (o.has("made") && Minecraft.getInstance().gui.screen() instanceof MessagesScreen s) s.made(g);
+    }
+
+    private static void gone(Talk t) {
+        t.lines.forEach(Chat::forget);
+        t.lines.clear();
+        t.unread = 0;
+        Popups.drop(t);
+        if (lastWrote == t) lastWrote = null;
+        dirty = true;
+    }
+
     private static String words(String error) {
         return switch (error) {
             case "friend" -> "Not sent, you aren't friends any more";
+            case "gone" -> "Not sent, you aren't in this group any more";
+            case "alone" -> "Not sent, nobody else has joined yet";
             case "slow" -> "Not sent, that was too many at once";
             case "full" -> "Not sent, too much is waiting for them";
             default -> "Not sent";
@@ -441,31 +551,33 @@ public final class Chat {
     private static void message(Person who, JsonObject o) {
         String id = o.get("id").getAsString();
         boolean picture = o.has("picture") && !o.get("picture").isJsonNull();
-        if (who.state != State.FRIEND || !id.matches("[a-z0-9]{8,32}")) return;
-        for (Line l : who.lines) if (!l.mine && l.id.equals(id)) {
+        Talk in = o.has("group") ? GROUPS.get(UUID.fromString(o.get("group").getAsString())) : who;
+        if (in == null || !in.writable() || !id.matches("[a-z0-9]{8,32}")) return;
+        for (Line l : in.lines) if (!l.mine && l.id.equals(id) && who.id.equals(l.from)) {
             // Sent again because the server never heard that it came.
             if (!l.picture || l.w > 0 || l.lost) say("got", who.id, "id", id);
             return;
         }
         String text = o.get("text").getAsString().replaceAll("[\\p{Cntrl}§]", " ");
         Line line = new Line(id, text, false, picture, o.get("at").getAsLong());
-        add(who, line);
-        lastWrote = who.id;
-        if (!(Minecraft.getInstance().gui.screen() instanceof MessagesScreen s) || !s.reading(who)) who.unread++;
+        line.from = who.id;
+        add(in, line);
+        lastWrote = in;
+        if (!(Minecraft.getInstance().gui.screen() instanceof MessagesScreen s) || !s.reading(in)) in.unread++;
         if (!picture) say("got", who.id, "id", id);
-        if (picture && pictures) see(who, line, () -> arrived(who, line));
-        else arrived(who, line);
+        if (picture && pictures) see(line, () -> arrived(in, who, line));
+        else arrived(in, who, line);
     }
 
-    private static void arrived(Person who, Line line) {
-        if (Minecraft.getInstance().gui.screen() instanceof MessagesScreen s && s.reading(who)) return;
+    private static void arrived(Talk in, Person who, Line line) {
+        if (Minecraft.getInstance().gui.screen() instanceof MessagesScreen s && s.reading(in)) return;
         if (sound) Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.5f, .5f));
-        if (popups) called(who, p -> Popups.line(p, line));
+        if (popups) called(who, p -> Popups.line(in, p, line));
     }
 
-    private static void add(Person who, Line line) {
-        who.lines.add(line);
-        while (who.lines.size() > KEPT) forget(who.lines.removeFirst());
+    private static void add(Talk in, Line line) {
+        in.lines.add(line);
+        while (in.lines.size() > KEPT) forget(in.lines.removeFirst());
         dirty = true;
     }
 
@@ -477,11 +589,11 @@ public final class Chat {
     }
 
     /** Fetches a picture that was sent to you. */
-    public static void see(Person who, Line line, Runnable then) {
+    public static void see(Line line, Runnable then) {
         if (line.opening || line.w > 0 || line.lost || line.mine || pass == null) return;
         line.opening = true;
         JsonObject o = new JsonObject();
-        o.addProperty("from", who.id.toString());
+        o.addProperty("from", line.from.toString());
         o.addProperty("id", line.id);
         HTTP.sendAsync(request("/chat/open").header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(o.toString())).build(),
                 HttpResponse.BodyHandlers.ofByteArray()).thenApplyAsync(r -> {
@@ -498,11 +610,11 @@ public final class Chat {
                 LOG.warn("A picture did not come: {}", error.toString());
                 // It can be tried again unless it is the picture itself that is no good.
                 line.lost = String.valueOf(error).contains("404") || String.valueOf(error).contains("picture");
-                if (line.lost) say("got", who.id, "id", line.id);
+                if (line.lost) say("got", line.from, "id", line.id);
             } else {
                 line.w = size[0];
                 line.h = size[1];
-                say("got", who.id, "id", line.id);
+                say("got", line.from, "id", line.id);
             }
             if (then != null) then.run();
         }));
@@ -534,7 +646,7 @@ public final class Chat {
     }
 
     /** Sends a message; one that is only a link to a picture goes as the picture. */
-    public static void send(Person to, String text) {
+    public static void send(Talk to, String text) {
         text = text.replaceAll("[\\p{Cntrl}§]", " ").trim();
         if (text.isEmpty()) return;
         if (Picture.link(text)) {
@@ -546,12 +658,13 @@ public final class Chat {
         Line line = new Line(id(), text, true, false, System.currentTimeMillis());
         add(to, line);
         if (socket == null) fail(line, "Not sent, you aren't connected");
+        else if (to instanceof Group) say("groupSend", null, "group", to.id.toString(), "id", line.id, "text", text);
         else say("send", to.id, "id", line.id, "text", text);
     }
 
     private interface Source { byte[] get() throws IOException, InterruptedException; }
 
-    public static void file(Person to, Path file) {
+    public static void file(Talk to, Path file) {
         picture(to, () -> {
             if (Files.size(file) > 40L << 20) throw new IOException("bigger than 40 MB");
             return Files.readAllBytes(file);
@@ -559,21 +672,21 @@ public final class Chat {
     }
 
     /** The picture that was copied, if one was. */
-    public static boolean paste(Person to) {
+    public static boolean paste(Talk to) {
         byte[] copied = Picture.copied();
         if (copied == null) return false;
         picture(to, () -> copied, "");
         return true;
     }
 
-    private static void picture(Person to, Source from, String failed) {
+    private static void picture(Talk to, Source from, String failed) {
         if (socket == null || pass == null) {
             notice("You aren't connected, so that wasn't sent");
             return;
         }
         Line line = new Line(id(), "", true, true, System.currentTimeMillis());
         add(to, line);
-        HttpRequest.Builder request = request("/chat/picture").header("X-Clover-To", to.id.toString()).header("X-Clover-Id", line.id)
+        HttpRequest.Builder request = request("/chat/picture").header(to instanceof Group ? "X-Clover-Group" : "X-Clover-To", to.id.toString()).header("X-Clover-Id", line.id)
                 .header("X-Clover-Text", URLEncoder.encode(line.text, StandardCharsets.UTF_8).replace("+", "%20"));
         Minecraft mc = Minecraft.getInstance();
         WORKER.execute(() -> {
@@ -614,11 +727,38 @@ public final class Chat {
             return;
         }
         say(how, who.id);
-        who.lines.forEach(Chat::forget);
-        who.lines.clear();
-        who.unread = 0;
-        Popups.drop(who);
-        dirty = true;
+        gone(who);
+    }
+
+    /** Makes a group and asks these friends into it. */
+    public static void make(String name, List<Person> friends) {
+        JsonArray ids = new JsonArray();
+        friends.forEach(p -> ids.add(p.id.toString()));
+        change("groupMake", null, null, "name", name, "friends", ids);
+    }
+
+    public static void join(Group g) { change("groupJoin", g, null); }
+    public static void ask(Group g, Person friend) { change("groupAsk", g, friend); }
+    public static void kick(Group g, Person who) { change("groupKick", g, who); }
+    public static void rename(Group g, String name) { change("groupName", g, null, "name", name); }
+
+    /** Leaves it, or says no to being in it. */
+    public static void leave(Group g) {
+        if (!change("groupLeave", g, null)) return;
+        GROUPS.remove(g.id);
+        g.here = false;
+        gone(g);
+    }
+
+    private static boolean change(String what, Group g, Person who, Object... more) {
+        if (socket == null) {
+            notice("You aren't connected yet");
+            return false;
+        }
+        List<Object> all = new ArrayList<>(List.of(more));
+        if (g != null) all.addAll(List.of("group", g.id.toString()));
+        say(what, who == null ? null : who.id, all.toArray());
+        return true;
     }
 
     // -- names -------------------------------------------------------------------------------------------
@@ -692,6 +832,8 @@ public final class Chat {
     private static void load() {
         PEOPLE.values().forEach(p -> p.lines.forEach(Chat::forget));
         PEOPLE.clear();
+        GROUPS.values().forEach(g -> g.lines.forEach(Chat::forget));
+        GROUPS.clear();
         WHEN_NAMED.clear();
         Popups.clear();
         lastWrote = null;
@@ -699,12 +841,15 @@ public final class Chat {
             if (!Files.exists(file())) return;
             for (var e : JsonParser.parseString(Files.readString(file())).getAsJsonObject().entrySet()) {
                 JsonObject o = e.getValue().getAsJsonObject();
-                Person p = person(UUID.fromString(e.getKey()));
+                boolean group = e.getKey().startsWith("group ");
+                UUID id = UUID.fromString(group ? e.getKey().substring(6) : e.getKey());
+                Talk p = group ? group(id) : person(id);
                 p.unread = o.get("unread").getAsInt();
                 for (JsonElement l : o.getAsJsonArray("lines")) {
                     JsonObject x = l.getAsJsonObject();
                     Line line = new Line(x.get("id").getAsString(), x.get("text").getAsString(), x.get("mine").getAsBoolean(), x.get("picture").getAsBoolean(), x.get("at").getAsLong());
                     line.sent = Sent.WAITING;
+                    if (!line.mine) line.from = x.has("from") ? UUID.fromString(x.get("from").getAsString()) : id;
                     line.lost = line.picture && !x.has("unseen");
                     p.lines.add(line);
                 }
@@ -719,7 +864,9 @@ public final class Chat {
         savedAt = System.currentTimeMillis();
         if (me == null) return;
         JsonObject all = new JsonObject();
-        if (keep) for (Person p : PEOPLE.values()) {
+        List<Talk> kept = new ArrayList<>(PEOPLE.values());
+        kept.addAll(GROUPS.values());
+        if (keep) for (Talk p : kept) {
             if (p.lines.isEmpty()) continue;
             JsonObject o = new JsonObject();
             o.addProperty("unread", p.unread);
@@ -732,12 +879,13 @@ public final class Chat {
                 x.addProperty("mine", l.mine);
                 x.addProperty("picture", l.picture);
                 x.addProperty("at", l.at);
+                if (p instanceof Group && !l.mine) x.addProperty("from", l.from.toString());
                 // Still on the server, so it can be fetched another day.
                 if (l.picture && !l.mine && l.w == 0 && !l.lost) x.addProperty("unseen", true);
                 lines.add(x);
             }
             o.add("lines", lines);
-            all.add(p.id.toString(), o);
+            all.add((p instanceof Group ? "group " : "") + p.id, o);
         }
         try {
             Files.createDirectories(file().getParent());
@@ -748,7 +896,7 @@ public final class Chat {
     }
 
     /** They have been read. */
-    public static void read(Person p) {
+    public static void read(Talk p) {
         if (p.unread == 0) return;
         p.unread = 0;
         dirty = true;

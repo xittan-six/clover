@@ -1,7 +1,7 @@
 # Clover's sharing server
 
 Lets players with Clover see each other's custom items and name colours, and send each other messages. It is one Cloudflare Worker with
-a small D1 database and a Durable Object for each player who chats, and fits in Cloudflare's free plan.
+a small D1 database and a Durable Object for each player who chats and for each group, and fits in Cloudflare's free plan.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/xittan-six/clover/tree/main/server)
 
@@ -19,7 +19,9 @@ address. A player's looks are removed when they turn sharing off.
 
 For messages: who a player's friends are, who asked, who they blocked, and what is waiting for them. A message
 or picture is deleted as soon as their game has it, or after a week. It is not end-to-end encrypted: whoever
-runs the server could read what is waiting there. Only friends, where both said yes, can send each other anything.
+runs the server could read what is waiting there. Only friends, where both said yes, can send each other
+anything. A group keeps its name and who is in it, and is deleted when the last one leaves. Only a friend can ask someone into
+a group, and nobody is in one before they said yes.
 
 Uploads are signed with the key Mojang gives each player's game, and the server checks Mojang's signature
 on it, so nobody can change someone else's looks. Anyone can read looks by account id.

@@ -29,7 +29,7 @@ final class ProfileView {
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
             new Release("v0.21.0", "Messages and the Puzzler", List.of(
-                    "Type /messages to add friends who have Clover and text them",
+                    "Type /messages to text friends who have Clover, alone or in groups",
                     "New messages, pictures and GIFs pop up at the bottom right",
                     "The block the Puzzler wants you to mine lights up in the Dwarven Mines")),
             new Release("v0.20.6", "Runes in first person", List.of(

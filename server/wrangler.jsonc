@@ -5,6 +5,6 @@
   "compatibility_date": "2026-11-01",
   "observability": { "enabled": true },
   "d1_databases": [{ "binding": "DB", "database_name": "clover-looks" }],
-  "durable_objects": { "bindings": [{ "name": "INBOX", "class_name": "Inbox" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inbox"] }]
+  "durable_objects": { "bindings": [{ "name": "INBOX", "class_name": "Inbox" }, { "name": "GROUP", "class_name": "Group" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inbox", "Group"] }]
 }

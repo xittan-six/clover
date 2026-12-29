@@ -8,8 +8,9 @@
  * players are in chat.js.
  */
 import { chat, Inbox } from "./chat.js";
+import { Group } from "./groups.js";
 
-export { Inbox };
+export { Group, Inbox };
 
 const MAX_LOOKS = 32 * 1024;
 const MAX_UPLOAD = 64 * 1024;

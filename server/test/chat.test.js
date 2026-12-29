@@ -183,3 +183,114 @@ test("too much at once is held back, and nonsense is dropped", async () => {
   a.say({ t: "send", who: a.player, id: "aaaaaaab2", text: "me" });
   assert.equal((await a.next("no")).why, "who");
 });
+
+/** A group that a made and b is in. */
+async function group() {
+  const [a, b] = await friends();
+  a.say({ t: "groupMake", name: " Raid \n team ", friends: [b.player, someone()] });
+  const made = await a.next("group");
+  assert.deepEqual([made.made, made.group.name, made.group.owner, made.group.state], [true, "Raid   team", a.player, "in"]);
+  const asked = await b.next("group");
+  assert.deepEqual([asked.group.state, asked.group.by, asked.group.members], ["asked", a.player, { [a.player]: "in", [b.player]: "asked" }]);
+  a.say({ t: "groupSend", group: made.id, id: "cccccccc0", text: "early" });
+  assert.equal((await a.next("sent")).error, "alone");
+  b.say({ t: "groupJoin", group: made.id });
+  await quiet();
+  assert.deepEqual(a.got.filter((m) => m.t === "group").at(-1).group.members, { [a.player]: "in", [b.player]: "in" });
+  assert.equal(b.got.filter((m) => m.t === "group").at(-1).group.state, "in");
+  a.got.length = b.got.length = 0;
+  return [made.id, a, b];
+}
+
+/** b brings a friend of theirs, who doesn't know a. */
+async function third(id, b) {
+  const c = await game();
+  c.say({ t: "add", who: b.player });
+  await b.next("person");
+  b.say({ t: "add", who: c.player });
+  await quiet();
+  b.say({ t: "groupAsk", group: id, who: c.player });
+  assert.equal((await c.next("group")).group.by, b.player);
+  c.say({ t: "groupJoin", group: id });
+  await quiet();
+  c.got.length = 0;
+  return c;
+}
+
+test("a group's messages and pictures reach everyone in it", async () => {
+  const [id, a, b] = await group(), c = await third(id, b);
+  c.leave();
+  await quiet();
+  a.say({ t: "groupSend", group: id, id: "cccccccc1", text: "hello all" });
+  assert.deepEqual(await a.next("sent"), { t: "sent", group: id, id: "cccccccc1", there: true });
+  const m = await b.next("message");
+  assert.deepEqual([m.who, m.group, m.text], [a.player, id, "hello all"]);
+  const back = await game(c.player, c.pass);
+  assert.equal(back.hello.groups[0].name, "Raid   team");
+  assert.equal((await back.next("message")).group, id, "waits for who is away");
+  assert.equal((await post("/chat/picture", GIF, { ...back.headers, "X-Clover-Group": id, "X-Clover-Id": "cccccccc2" })).status, 200);
+  assert.equal((await a.next("message")).picture, "image/gif");
+  const got = await post("/chat/open", JSON.stringify({ from: c.player, id: "cccccccc2" }), a.headers);
+  assert.ok(Buffer.from(await got.arrayBuffer()).equals(GIF));
+  a.say({ t: "send", who: c.player, id: "cccccccc3", text: "psst" });
+  assert.equal((await a.next("sent")).error, "friend", "a shared group is not a friendship");
+});
+
+test("nobody outside a group can write in it, join it or change it", async () => {
+  const [id, a, b] = await group(), out = await game();
+  out.say({ t: "groupSend", group: id, id: "dddddddd1", text: "hi" });
+  assert.equal((await out.next("sent")).error, "gone");
+  for (const t of ["groupJoin", "groupName", "groupKick", "groupAsk", "groupLeave"]) out.say({ t, group: id, who: b.player, name: "Mine" });
+  assert.equal((await post("/chat/picture", GIF, { ...out.headers, "X-Clover-Group": id, "X-Clover-Id": "dddddddd2" })).status, 409);
+  // In it, but not running it; and asking someone who isn't a friend.
+  b.say({ t: "groupName", group: id, name: "Mine" });
+  b.say({ t: "groupKick", group: id, who: a.player });
+  b.say({ t: "groupAsk", group: id, who: out.player });
+  assert.equal((await b.next("no")).why, "friend");
+  await quiet();
+  assert.deepEqual([a.got.length, b.got.length, out.got.length], [0, 0, 0]);
+});
+
+test("a group is renamed, left, handed on and ends", async () => {
+  const [id, a, b] = await group(), c = await third(id, b);
+  a.got.length = b.got.length = 0;
+  a.say({ t: "groupName", group: id, name: "Dungeons" });
+  assert.equal((await c.next("group")).group.name, "Dungeons");
+  a.say({ t: "groupKick", group: id, who: c.player });
+  assert.equal((await c.next("group")).group, null);
+  await quiet();
+  c.say({ t: "groupSend", group: id, id: "eeeeeeee1", text: "hi" });
+  assert.equal((await c.next("sent")).error, "gone");
+  a.say({ t: "groupLeave", group: id });
+  await quiet();
+  const last = b.got.filter((m) => m.t === "group").at(-1).group;
+  assert.deepEqual([last.owner, last.members], [b.player, { [b.player]: "in" }]);
+  b.say({ t: "groupAsk", group: id, who: c.player });
+  assert.equal((await c.next("group")).group.state, "asked");
+  await quiet();
+  c.got.length = 0;
+  b.say({ t: "groupLeave", group: id });
+  assert.equal((await c.next("group")).group, null, "nothing left to join");
+  assert.deepEqual((await game(b.player, b.pass)).hello.groups, []);
+});
+
+test("blocking someone turns down what they asked you into", async () => {
+  const [a, b] = await friends();
+  a.say({ t: "groupMake", name: "Spam", friends: [b.player] });
+  assert.equal((await b.next("group")).group.state, "asked");
+  await quiet();
+  b.got.length = a.got.length = 0;
+  b.say({ t: "block", who: a.player });
+  assert.equal((await b.next("group")).group, null);
+  assert.deepEqual((await a.next("group")).group.members, { [a.player]: "in" });
+});
+
+test("someone you blocked can't reach you through a group", async () => {
+  const [id, a, b] = await group();
+  b.say({ t: "block", who: a.player });
+  await b.next("person");
+  a.say({ t: "groupSend", group: id, id: "ffffffff1", text: "hi" });
+  assert.equal((await a.next("sent")).error, undefined, "isn't told");
+  await quiet();
+  assert.equal(b.got.length, 0);
+});

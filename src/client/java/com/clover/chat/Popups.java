@@ -22,7 +22,7 @@ public final class Popups {
     private static final long IN_MS = 240, OUT_MS = 260;
     private static final int W = 176, PAD = 8, FACE = 18, MARGIN = 10, GAP = 5, MOST = 3, LINES = 4, PIC_H = 104;
 
-    private record Popup(Chat.Person who, Chat.Line line, String text, long born, long stay, Anim y) {
+    private record Popup(Chat.Talk in, Chat.Person who, Chat.Line line, String text, long born, long stay, Anim y) {
         long age() { return System.currentTimeMillis() - born; }
         boolean done() { return age() >= IN_MS + stay + OUT_MS; }
         float slide() {
@@ -35,14 +35,14 @@ public final class Popups {
 
     private static final List<Popup> LIVE = new ArrayList<>();
 
-    static void line(Chat.Person who, Chat.Line line) {
+    static void line(Chat.Talk in, Chat.Person who, Chat.Line line) {
         String text = !line.text.isEmpty() ? line.text : !line.picture || line.w > 0 ? "" : line.lost ? "Sent a picture that didn't come through" : "Sent a picture";
         // Long enough to read, and a GIF gets a second look.
-        put(new Popup(who, line, text, System.currentTimeMillis(), (long) (Chat.seconds * 1000) + text.length() * 25L + (line.w > 0 ? 3000 : 0), new Anim()));
+        put(new Popup(in, who, line, text, System.currentTimeMillis(), (long) (Chat.seconds * 1000) + text.length() * 25L + (line.w > 0 ? 3000 : 0), new Anim()));
     }
 
     static void note(Chat.Person who, String text) {
-        put(new Popup(who, null, text, System.currentTimeMillis(), (long) (Chat.seconds * 1000), new Anim()));
+        put(new Popup(who, who, null, text, System.currentTimeMillis(), (long) (Chat.seconds * 1000), new Anim()));
     }
 
     private static void put(Popup p) {
@@ -50,7 +50,7 @@ public final class Popups {
         while (LIVE.size() > MOST) LIVE.removeFirst();
     }
 
-    static void drop(Chat.Person who) { LIVE.removeIf(p -> p.who == who); }
+    static void drop(Chat.Talk in) { LIVE.removeIf(p -> p.in == in); }
     static void clear() { LIVE.clear(); }
 
     /** A picture's size in a box, never blown up more than half again. */
@@ -63,7 +63,7 @@ public final class Popups {
     public static void draw(GuiGraphicsExtractor g) {
         if (LIVE.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
-        LIVE.removeIf(p -> p.done() || mc.gui.screen() instanceof MessagesScreen s && s.reading(p.who));
+        LIVE.removeIf(p -> p.done() || mc.gui.screen() instanceof MessagesScreen s && s.reading(p.in));
         if (LIVE.isEmpty() || mc.player == null || mc.gui.hud.isHidden()) return;
         Font font = CloverFont.get();
         int sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight();
@@ -95,7 +95,11 @@ public final class Popups {
             Draw.rect(g, x + Theme.RADIUS, y + 1, w - Theme.RADIUS * 2, 1, Draw.alpha(Theme.text(), .07f));
             PlayerFaceExtractor.extractRenderState(g, p.who.face(), x + PAD, y + PAD, FACE);
             int tx = x + PAD + FACE + 7, ty = y + PAD;
-            Draw.textBold(g, font, Draw.fitBold(font, p.who.shown(), w - PAD * 2 - FACE - 7), tx, lines.isEmpty() ? ty + 5 : ty, Theme.accent());
+            int room = w - PAD * 2 - FACE - 7, line = lines.isEmpty() ? ty + 5 : ty;
+            String name = Draw.fitBold(font, p.who.shown(), room);
+            Draw.textBold(g, font, name, tx, line, Theme.accent());
+            int left = room - Draw.boldWidth(font, name) - 5;
+            if (p.in instanceof Chat.Group group && left > 20) Draw.text(g, font, Draw.fit(font, "in " + group.shown(), left), tx + room - left, line, Theme.dim());
             ty += 11;
             for (String l : lines) {
                 Draw.text(g, font, l, tx, ty, Theme.text());

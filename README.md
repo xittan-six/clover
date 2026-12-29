@@ -62,6 +62,7 @@ How long things take is a rough guess, there to put the quick ones first. What y
 Type `/messages` to add friends who have Clover and text them, with pictures and GIFs. New ones pop up at the bottom right.
 They go through Clover's own server, never Hypixel's chat, and are deleted there once they arrive or after a week. They are
 not end-to-end encrypted. Only friends, where both said yes, can write to each other.
+New group asks friends into a group of up to 16. Whoever made it can rename it and remove players, and nobody is in it before they say yes.
 
 ## Dwarven Mines
 The Puzzler Solver lights up the block the Puzzler in the Dwarven Mines wants you to mine.
