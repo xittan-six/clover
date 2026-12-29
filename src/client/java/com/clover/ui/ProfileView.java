@@ -31,7 +31,7 @@ final class ProfileView {
             new Release("v0.21.0", "Messages, groups and the Blood Room", List.of(
                     "Type /messages to text friends who have Clover, alone or in groups",
                     "New messages, pictures and GIFs pop up at the bottom right",
-                    "A line leads to the Blood Room once your dungeon score is 300",
+                    "A trail leads you to the Blood Room once your dungeon score is 300",
                     "The block the Puzzler wants you to mine lights up in the Dwarven Mines")),
             new Release("v0.20.6", "Runes in first person", List.of(
                     "Your own runes no longer play in first person, only in third person",

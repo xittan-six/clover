@@ -7,7 +7,7 @@ For Minecraft 26.3 with Fabric Loader 0.20.1+ and Fabric API 0.170.0+.
 - /cmsg and a name sends a message without opening anything, and /cr answers whoever wrote last
 - Only friends, and players in a group you joined, can write to you. You can remove or block anyone, and turn friend requests off
 - Messages go through Clover's own server and never through Hypixel. They are deleted there once they arrive, or after a week. They are not end-to-end encrypted, so don't send passwords
-- New: Blood Room Line draws a line to the Blood Room once your dungeon score is 300. You choose the score, the colour and whether it shows through walls
+- New: Blood Room Trail leads you to the Blood Room once your dungeon score is 300, with a trail on the floor that goes through the doors and round the walls, like the Rift guide's
 - New: Puzzler Solver lights up the block the Puzzler in the Dwarven Mines wants you to mine
 
 With 0.10.0 or newer this installs itself. Otherwise put `clover-0.21.0.jar` in your mods folder and take out any older Clover jar.

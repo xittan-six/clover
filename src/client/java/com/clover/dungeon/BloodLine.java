@@ -2,18 +2,14 @@ package com.clover.dungeon;
 
 import com.clover.SkyBlock;
 import com.clover.Text;
-import com.clover.ui.Draw;
 import com.clover.ui.Module;
 import com.clover.ui.Setting;
+import com.clover.visual.GroundTrail;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.gizmos.GizmoProperties;
-import net.minecraft.gizmos.GizmoStyle;
-import net.minecraft.gizmos.Gizmos;
-import net.minecraft.gizmos.TextGizmo;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.ItemStack;
@@ -23,9 +19,9 @@ import net.minecraft.world.level.saveddata.maps.MapDecoration;
 import net.minecraft.world.level.saveddata.maps.MapDecorationTypes;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,9 +29,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * A line to the Blood Room once the run is worth the score you want.
+ * A trail on the floor to the Blood Room, once the run is worth the score you want.
  *
- * Where the room is comes from the dungeon's own map, so it is only known once the map shows it. A dungeon is
+ * Where the room is and which rooms lead to it comes from the dungeon's own map, so only what is on there is used. A dungeon is
  * a grid of rooms 32 blocks apart, and so is the map in pixels: knowing one room on both, the entrance or the one you
  * are in, gives all the others.
  */
@@ -53,10 +49,13 @@ public final class BloodLine {
             Map.entry("M5", new int[]{100, 480}), Map.entry("M6", new int[]{100, 600}), Map.entry("M7", new int[]{100, 840}));
     /** The map's colours for the entrance and the Blood Room. */
     private static final byte GREEN = 30, RED = 18;
-    private static final int ROOM = 32, FLOOR_Y = 70;
+    private static final int EVERY = 4;
+    /** Off the trail by this much, or after this long, the way is looked for again. */
+    private static final double LOST = 5;
+    private static final long AGAIN_MS = 2500, SLICE = 2_000_000;
 
-    private static boolean enabled = true, through = true, distance = true;
-    private static double wanted = 300;
+    private static boolean enabled = true, arrows = true, marker = true, through = true;
+    private static double wanted = 300, width = 40, length = 48;
     private static int colour = 0xFFFF4B4B;
 
     private static Object world;
@@ -67,18 +66,29 @@ public final class BloodLine {
     private static long bloodDone;
     /** How far the world's grid is from the map's, by how often it was seen. */
     private static final Map<Long, Integer> VOTES = new HashMap<>();
+    private static DungeonGrid grid;
+    private static DungeonGrid.Cell blood;
     private static Vec3 room;
+    private static DungeonWalk search;
+    private static List<Vec3> way = List.of();
+    private static long searchedAt;
+    private static int ticks;
+    private static double far;
+    private static final GroundTrail TRAIL = new GroundTrail();
 
     public static Module module() {
-        return new Module("dungeon.bloodLine", "Blood Room Line", "Draws a line to the Blood Room once your score is 300.", "Dungeons",
-                () -> enabled, v -> enabled = v, List.of(
-                new Setting.Slider("Score", "The line shows from this score on.", 250, 305, 5, () -> wanted, v -> { wanted = v; reached = false; }, ""),
-                new Setting.Color("Colour", "The line and the mark in the room.", () -> colour, v -> colour = v),
-                new Setting.Toggle("Through walls", "Off, and the line only shows where nothing is in front of it.", () -> through, v -> through = v),
-                new Setting.Toggle("Distance", "How far away the room is.", () -> distance, v -> distance = v),
+        return new Module("dungeon.bloodLine", "Blood Room Trail", "Leads you to the Blood Room once your score is 300.", "Dungeons",
+                () -> enabled, v -> { enabled = v; lose(); }, List.of(
+                new Setting.Slider("Score", "The trail shows from this score on.", 250, 305, 5, () -> wanted, v -> { wanted = v; reached = false; }, ""),
+                new Setting.Color("Colour", "The trail and its marker.", () -> colour, v -> colour = v),
+                new Setting.Slider("Trail width", "How wide the trail is.", 10, 100, 5, () -> width, v -> width = v, "%"),
+                new Setting.Slider("Trail length", "How many blocks ahead it shows.", 16, 96, 4, () -> length, v -> length = v, "m"),
+                new Setting.Toggle("Moving arrows", "Arrows that run along the trail.", () -> arrows, v -> arrows = v),
+                new Setting.Toggle("Marker", "A beam and a name at the Blood Room.", () -> marker, v -> marker = v),
+                new Setting.Toggle("Marker through walls", "See the marker from anywhere.", () -> through, v -> through = v),
                 new Setting.Note("Score now", () -> score == 0 ? "You aren't in a dungeon run." : "About " + score + (room == null ? ". The Blood Room isn't on your map yet." : ".")),
-                new Setting.Note("How it works", () -> "The score counts the Blood Room and the boss as done, as they still are to come. The room is read from your dungeon map, so it has to be on there first. "
-                        + "The line goes away in the room and once the boss starts.")));
+                new Setting.Note("How it works", () -> "The score counts the Blood Room and the boss as done, as they still are to come. The way is read from your dungeon map, so the Blood Room has to be on there first. "
+                        + "The trail goes away in the room and once the boss starts.")));
     }
 
     public static void init() {
@@ -97,16 +107,72 @@ public final class BloodLine {
         if (mc.level != world) {
             world = mc.level;
             map = null;
+            grid = null;
             room = null;
+            lose();
             score = 0;
             reached = boss = false;
             bloodDone = 0;
             VOTES.clear();
         }
-        if (!enabled || boss || mc.level == null || mc.player == null || mc.player.tickCount % 5 != 0 || !SkyBlock.here()) return;
+        if (!enabled || boss || mc.level == null || mc.player == null || !SkyBlock.here()) return;
+        if (search != null && search.go(SLICE)) {
+            way = search.found();
+            search = null;
+        }
+        if (++ticks % EVERY != 0) return;
         score = score();
         if (score >= wanted) reached = true;
-        if (score > 0 && room == null) find(mc);
+        if (score > 0) find(mc);
+        if (shows(mc.player.position())) lead(mc);
+        else lose();
+    }
+
+    private static void lose() {
+        search = null;
+        way = List.of();
+        TRAIL.clear();
+    }
+
+    private static boolean shows(Vec3 me) {
+        return enabled && reached && !boss && room != null && !(Math.abs(me.x - room.x) < 15 && Math.abs(me.z - room.z) < 15);
+    }
+
+    // -- the way ----------------------------------------------------------------------------
+
+    /** Keeps to the way last found while you are on it, and looks for a new one when you aren't. */
+    private static void lead(Minecraft mc) {
+        Vec3 me = mc.player.position();
+        long now = System.currentTimeMillis();
+        int next = 0;
+        double near = Double.MAX_VALUE;
+        Vec3 on = null;
+        for (int i = 1; i < way.size(); i++) {
+            Vec3 a = way.get(i - 1), b = way.get(i), along = b.subtract(a);
+            Vec3 p = a.add(along.scale(Math.clamp(me.subtract(a).dot(along) / Math.max(1e-6, along.lengthSqr()), 0, 1)));
+            double d = p.distanceTo(me);
+            if (d < near) {
+                near = d;
+                next = i;
+                on = p;
+            }
+        }
+        if (search == null && (near > LOST || now - searchedAt > AGAIN_MS) && now - searchedAt > 300) {
+            DungeonGrid.Way rooms = grid.way(grid.cellAt(me.x, me.z), blood);
+            searchedAt = now;
+            // A doorway or a wall is in no room of the map: the old way does until you are through.
+            if (rooms != null) search = new DungeonWalk(mc.level, grid, rooms, me, room);
+        }
+        if (on == null || near > LOST * 3) {
+            TRAIL.clear();
+            far = me.distanceTo(room);
+            return;
+        }
+        List<Vec3> rest = new ArrayList<>(way.subList(next, way.size()));
+        rest.addFirst(on);
+        far = near;
+        for (int i = 1; i < rest.size(); i++) far += rest.get(i - 1).distanceTo(rest.get(i));
+        TRAIL.lay(mc, rest, length);
     }
 
     // -- the score --------------------------------------------------------------------------
@@ -163,8 +229,6 @@ public final class BloodLine {
 
     // -- the room ---------------------------------------------------------------------------
 
-    private static int cell(double at) { return Math.floorDiv((int) Math.floor(at + 8.5), ROOM); }
-
     private static void find(Minecraft mc) {
         ItemStack held = mc.player.getInventory().getItem(8);
         if (held.is(Items.FILLED_MAP) && held.has(DataComponents.MAP_ID)) map = held.get(DataComponents.MAP_ID);
@@ -175,21 +239,23 @@ public final class BloodLine {
         int size = in[2], step = size + 4;
         // Mort stands in the entrance and never leaves it, so he settles it.
         for (Entity e : mc.level.entitiesForRendering())
-            if (e instanceof ArmorStand && e.hasCustomName() && Text.plain(e.getCustomName()).trim().equals("Mort")) vote(cell(e.getX()) - in[0] / step, cell(e.getZ()) - in[1] / step, 1000);
+            if (e instanceof ArmorStand && e.hasCustomName() && Text.plain(e.getCustomName()).trim().equals("Mort")) vote(DungeonGrid.world(e.getX()) - in[0] / step, DungeonGrid.world(e.getZ()) - in[1] / step, 1000);
         for (MapDecoration d : data.getDecorations()) {
             if (!d.type().value().equals(MapDecorationTypes.FRAME.value())) continue;
             // Your own arrow trails behind you, so only from well inside a room.
-            double x = mc.player.getX() + 8.5, z = mc.player.getZ() + 8.5;
-            if (Math.abs(x - Math.floor(x / ROOM) * ROOM - 16) > 9 || Math.abs(z - Math.floor(z / ROOM) * ROOM - 16) > 9) continue;
+            double x = mc.player.getX() + 8, z = mc.player.getZ() + 8;
+            if (Math.abs(x - Math.floor(x / DungeonGrid.ROOM) * DungeonGrid.ROOM - 16) > 9 || Math.abs(z - Math.floor(z / DungeonGrid.ROOM) * DungeonGrid.ROOM - 16) > 9) continue;
             int px = d.x() / 2 + 64 - in[0] % step + 2, pz = d.y() / 2 + 64 - in[1] % step + 2;
-            vote(cell(mc.player.getX()) - Math.floorDiv(px, step), cell(mc.player.getZ()) - Math.floorDiv(pz, step), 1);
+            vote(DungeonGrid.world(mc.player.getX()) - Math.floorDiv(px, step), DungeonGrid.world(mc.player.getZ()) - Math.floorDiv(pz, step), 1);
         }
         var best = VOTES.entrySet().stream().max(Map.Entry.comparingByValue()).orElse(null);
         if (best == null || best.getValue() < 6) return;
-        int[] blood = corner(data.colors, RED, in[0] % step, in[1] % step, step);
-        if (blood == null || blood[2] != size) return;
-        int dx = (int) (best.getKey() >> 32), dz = best.getKey().intValue();
-        room = new Vec3((blood[0] / step + dx) * ROOM - 8 + 15.5, FLOOR_Y + 1.5, (blood[1] / step + dz) * ROOM - 8 + 15.5);
+        int[] blooded = corner(data.colors, RED, in[0] % step, in[1] % step, step);
+        if (blooded == null || blooded[2] != size) return;
+        // A copy, because the map is drawn on while the dungeon is explored.
+        grid = new DungeonGrid(data.colors.clone(), in[0] % step, in[1] % step, size, (int) (best.getKey() >> 32), best.getKey().intValue());
+        blood = new DungeonGrid.Cell(blooded[0] / step, blooded[1] / step);
+        room = new Vec3(grid.cornerX(blood) + 15.5, DungeonGrid.DOOR_Y, grid.cornerZ(blood) + 15.5);
     }
 
     private static void vote(int dx, int dz, int by) { VOTES.merge((long) dx << 32 | dz & 0xffffffffL, by, Integer::sum); }
@@ -210,19 +276,9 @@ public final class BloodLine {
 
     private static void draw() {
         Minecraft mc = Minecraft.getInstance();
-        if (!enabled || !reached || boss || room == null || mc.level == null || mc.level != world || mc.player == null) return;
-        float part = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
-        Vec3 eye = mc.player.getEyePosition(part);
-        if (Math.abs(eye.x - room.x) < 16 && Math.abs(eye.z - room.z) < 16) return;
+        if (mc.level == null || mc.level != world || mc.player == null || !shows(mc.player.position())) return;
         int c = Setting.Color.live(colour);
-        double far = eye.distanceTo(room), half = .5 + Math.min(far, 200) * .009;
-        AABB box = new AABB(room, room).inflate(half);
-        top(Gizmos.line(eye.add(mc.player.getViewVector(part).scale(.6)), room, c, 5f));
-        top(Gizmos.cuboid(box.inflate(half * .5), GizmoStyle.fill(Draw.alpha(c, .14f))));
-        top(Gizmos.cuboid(box, GizmoStyle.strokeAndFill(c, 2.5f, Draw.alpha(c, .34f))));
-        top(Gizmos.billboardText("Blood Room" + (distance ? " " + Math.round(far) + "m" : ""), room.add(0, half * 1.8 + far * .02, 0),
-                TextGizmo.Style.forColorAndCentered(0xFFFFFFFF).withScale((float) Math.clamp(far * .05, .6, 9))));
+        TRAIL.draw(c, width, arrows);
+        if (marker) GroundTrail.stop(room, mc.player.getEyePosition(mc.getDeltaTracker().getGameTimeDeltaPartialTick(true)), c, "Blood Room", Math.max(1, Math.round(far)) + "m", through);
     }
-
-    private static void top(GizmoProperties gizmo) { if (through) gizmo.setAlwaysOnTop(); }
 }
