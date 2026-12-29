@@ -3,7 +3,7 @@
 A Hypixel Skyblock client mod for Minecraft 26.3 on Fabric, built from Goopendium. It shows
 information and changes how things look: mining, pet and armor readouts, ability
 cooldowns, storage previews, Ender Node glow, a guide through the whole Rift, an item customizer, alerts and visual options. It has no gameplay
-automation and shows no mobs, players or items through walls, except the tickets of the Dwarven Mines raffle, which has a switch. It has nothing tied to dragsim.co.
+automation and shows no mobs, players or items through walls, except the tickets of the Dwarven Mines raffle and the line to the Blood Room, which have a switch. It has nothing tied to dragsim.co.
 
 What Hypixel writes in chat, menus and the tab list was taken from public sources, so a
 readout can go quiet if Hypixel rewords something.
@@ -86,6 +86,11 @@ It shows beside your inventory too. The Enchanted button in the browser stops at
 In a dungeon, each teammate gets a row with their health, and it turns red with a warning when they are low.
 It reads the health Hypixel already puts on the sidebar. Hypixel doesn't say what a teammate's full health is,
 so a bar is full at the most they had this run. You can move it and lay it out sideways in Edit HUD.
+
+## Blood Room Line
+Once your dungeon score is 300, counting the Blood Room and the boss as done, a line leads to the Blood Room. Clover reads
+where it is from your dungeon map, so it has to be on there first. The line shows through walls, which can be against Hypixel's
+rules, so use that at your own risk, or turn off Through walls. The score is Clover's own sum and can be a few points off.
 
 ## Hypixel Pack Off
 A switch under Visual that hides Hypixel's own texture pack. The pack still loads, underneath the game's

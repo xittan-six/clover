@@ -82,7 +82,7 @@ final class MenuIcons {
             case "chat.drops", "tools.talismans", "tools.museum" -> STAR;
             case "alerts" -> BELL;
             case "chat.messages" -> CHAT;
-            case "mining.puzzler" -> CROSSHAIR;
+            case "mining.puzzler", "dungeon.bloodLine" -> CROSSHAIR;
             case "hud.commissions", "inventory.recipes" -> SCROLL;
             case "inventory.style" -> PALETTE;
             case "hud.forge" -> WRENCH;
