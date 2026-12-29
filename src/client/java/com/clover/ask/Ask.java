@@ -47,7 +47,7 @@ public final class Ask {
     /** The kind of profile the question names, when that isn't the one being played. */
     private final Mode other;
 
-    private Ask(String question, Facts now) {
+    Ask(String question, Facts now) {
         Matcher m = MODE.matcher(question.toLowerCase(Locale.ROOT).replace('’', '\''));
         Mode named = null;
         if (m.find()) {
@@ -106,6 +106,10 @@ public final class Ask {
             return crops();
         if (crop == null && says("my farming fortune", "my fortune", "farming fortune", "my ff")) return ownFortune();
         if (crop != null && (rate || farm) && !says("price", "cost", "worth", "recipe", "craft", "minion")) return farming(crop);
+
+        if (TALISMANS.matcher(low).find() && Names.subject(low.replaceAll(TALISMANS.pattern() + "|\\b(guide|missing|next|first|start|beginner|beginners|new|power|accessory|bag|list|good|value|upgrade|should|normal|ironman)\\b", " ")).isEmpty()) return talismans();
+        Answer rare = drops();
+        if (rare != null) return rare;
 
         List<String> about = Names.subject(low.replaceAll("\\b(how long|what level)\\b", " "));
         if (about.isEmpty()) about = words;
@@ -329,11 +333,11 @@ public final class Ask {
 
     // ── what things cost ─────────────────────────────────────────────────────
 
-    private enum How { BAZAAR, AUCTION, SHOP, CRAFT }
+    enum How { BAZAAR, AUCTION, SHOP, CRAFT }
 
-    private record Cost(double coins, How how, String where) { }
+    record Cost(double coins, How how, String where) { }
 
-    private final Map<String, Cost> costs = new HashMap<>();
+    final Map<String, Cost> costs = new HashMap<>();
     private final Map<String, Double> auctions = new HashMap<>();
     private boolean usedAuctions;
     private static final int MOST_AUCTIONS = 20, NPC_DAILY = 640;
@@ -342,7 +346,7 @@ public final class Ask {
         if (facts.alone() || Sources.soulbound(id) || id.equals(Recipes.COINS)) return 0;
         Double known = auctions.get(id);
         if (known != null) return known;
-        if (auctions.size() >= MOST_AUCTIONS) return 0;
+        if (auctions.size() >= MOST_AUCTIONS && !facts.listed()) return 0;
         double d = facts.auction(id);
         auctions.put(id, d);
         if (d > 0) usedAuctions = true;
@@ -359,7 +363,7 @@ public final class Ask {
     private boolean traded(String id) { return facts.mode() == Mode.STRANDED && !Sources.trades(id).isEmpty(); }
 
     /** Buying one from other players, or null. */
-    private Cost market(String id) {
+    Cost market(String id) {
         Facts.Bazaar b = bazaar(id);
         if (b != null) return b.buy() > 0 ? new Cost(b.buy(), How.BAZAAR, "Bazaar") : null;
         double bin = auction(id);
@@ -367,7 +371,7 @@ public final class Ask {
     }
 
     /** An NPC who sells it for nothing but coins, or null. */
-    private Cost shop(String id) {
+    Cost shop(String id) {
         Cost best = null;
         for (Sources.Shop s : Sources.shops(id)) if (s.cost().stream().allMatch(p -> p.id().equals(Recipes.COINS))) {
             double each = s.cost().stream().mapToDouble(Recipes.Part::amount).sum() / s.count();
@@ -377,7 +381,7 @@ public final class Ask {
     }
 
     /** The cheapest way to have one with coins alone, or null when coins can't. */
-    private Cost cost(String id, int depth) {
+    Cost cost(String id, int depth) {
         if (id.equals(Recipes.COINS)) return new Cost(1, How.SHOP, "");
         if (costs.containsKey(id)) return costs.get(id);
         costs.put(id, null);
@@ -391,7 +395,7 @@ public final class Ask {
         return best;
     }
 
-    private Double making(Recipes.Recipe r, int depth) {
+    Double making(Recipes.Recipe r, int depth) {
         double sum = 0;
         for (Map.Entry<String, Long> m : r.materials(1).entrySet()) {
             Cost c = cost(m.getKey(), depth);
@@ -483,7 +487,7 @@ public final class Ask {
         if (!plain && path.size() < 12) how = packs(id);
         if (how != null && path.containsAll(how.materials(1).keySet())) how = null;
         if (!plain && how == null && path.size() < 12) for (Recipes.Recipe r : Recipes.of(id))
-            if (!unpacks(r) && r.materials(1).keySet().stream().noneMatch(p -> p.equals(id) || path.contains(p))) { how = r; break; }
+            if (!unpacks(r) && r.materials(1).keySet().stream().noneMatch(p -> p.equals(id) || path.contains(p) || p.endsWith("_PIGGY_BANK"))) { how = r; break; }
         if (how == null) {
             into.merge(id, many, Long::sum);
             return;
@@ -497,7 +501,7 @@ public final class Ask {
     /** Each thing a minion makes, by the first one's recipe, which takes a pile of it. */
     private static Map<String, String> minions;
 
-    private static synchronized String minion(String id) {
+    static synchronized String minion(String id) {
         if (minions == null) {
             Map<String, String> all = new HashMap<>();
             for (Recipes.Entry e : Recipes.craftable()) if (e.id().endsWith("_GENERATOR_1")) for (Recipes.Recipe r : Recipes.of(e.id()))
@@ -507,7 +511,7 @@ public final class Ask {
         return minions.get(id);
     }
 
-    private Map<String, Long> gathered(List<String> ids) {
+    Map<String, Long> gathered(List<String> ids) {
         Map<String, Long> all = new LinkedHashMap<>(), stock = new HashMap<>();
         for (String id : ids) gather(id, 1, all, stock, new HashSet<>());
         ids.forEach(all::remove);
@@ -548,7 +552,7 @@ public final class Ask {
     }
 
     /** How to come by a pile of something, minions included. */
-    private String yourself(String id, long many) {
+    String yourself(String id, long many) {
         String minion = minion(id), found = Sources.found(id), how = "";
         Cost shop = traded(id) ? null : shop(id);
         // NPCs sell only so many of a thing a day, so a big pile has to come from somewhere else if it can.
@@ -579,7 +583,7 @@ public final class Ask {
         return d.mob() + (d.area().isEmpty() ? "" : " in " + in(d.area())) + (d.chance().isEmpty() ? "" : ", " + d.chance());
     }
 
-    private static String in(String area) {
+    static String in(String area) {
         return area.equals("Hub") || area.equals("Rift") || area.equals("Crystal Hollows") || area.equals("Dwarven Mines") || area.equals("Crimson Isle")
                 || area.equals("Glacite Mineshafts") || area.equals("Deep Caverns") || area.equals("Gold Mine") || area.equals("Dungeon Hub") ? "the " + area : area;
     }
@@ -587,7 +591,7 @@ public final class Ask {
     /** About how many it takes, on average, to see one. */
     private static String kills(Sources.Drop d) {
         double odds = d.odds();
-        return odds <= 0 ? "" : odds >= 1 ? d.count() + " every time" : "about " + full(Math.ceil(1 / odds)) + (Math.ceil(1 / odds) == 1 ? " kill" : " kills");
+        return odds <= 0 ? "" : odds >= 1 ? d.count() + " every time" : "about " + full(Math.max(1, Math.round(1 / odds))) + (Math.ceil(1 / odds) == 1 ? " kill" : " kills");
     }
 
     // ── getting an item ──────────────────────────────────────────────────────
@@ -702,9 +706,9 @@ public final class Ask {
         return a;
     }
 
-    private static String verb(Recipes.Recipe r) { return r.forge() ? "forge" : "craft"; }
+    static String verb(Recipes.Recipe r) { return r.forge() ? "forge" : "craft"; }
 
-    private static String end(String s) { return s.endsWith(".") ? s : s + "."; }
+    static String end(String s) { return s.endsWith(".") ? s : s + "."; }
 
     private static String join(String a, String b) { return a.isEmpty() ? b : b.isEmpty() ? a : a + ", " + b; }
 
@@ -713,7 +717,7 @@ public final class Ask {
         return d.mob() + (d.area().isEmpty() ? "" : " in " + in(d.area())) + (k.isEmpty() ? "" : d.odds() >= 1 ? ", which drops " + k : ". It has a " + d.chance() + " chance, so " + k);
     }
 
-    private static String place(String who) {
+    static String place(String who) {
         Sources.Person p = Sources.PEOPLE.get(who);
         return p == null || p.area().isEmpty() ? "" : " in " + in(p.area());
     }
@@ -723,9 +727,9 @@ public final class Ask {
         return purse <= 0 || cost < 1000 ? "" : purse >= cost ? ", which you have" : ", " + coins(cost - purse) + " more than your purse";
     }
 
-    private static String part(Recipes.Part p) { return full(p.amount()) + " " + Recipes.known(p.id()).plain(); }
+    static String part(Recipes.Part p) { return full(p.amount()) + " " + Recipes.known(p.id()).plain(); }
 
-    private static String cost(List<Recipes.Part> parts) {
+    static String cost(List<Recipes.Part> parts) {
         List<String> out = new ArrayList<>();
         for (Recipes.Part p : parts) out.add(p.id().equals(Recipes.COINS) ? coins(p.amount()) + " coins" : part(p));
         return String.join(" + ", out);
@@ -741,6 +745,8 @@ public final class Ask {
     private void finish(Answer a, Recipes.Entry e) {
         String id = e.id();
         if (!Recipes.of(id).isEmpty()) a.acts.add(new Act("Recipe", Kind.RECIPE, id));
+        if (Sources.drops(id).stream().anyMatch(d -> d.odds() > 0 && d.odds() < 1)) a.acts.add(new Act("How rare is it?", Kind.ASK, "drop chance of " + ask(id)));
+        if (Talismans.is(id)) a.acts.add(new Act("Talisman Guide", Kind.GUIDE, id));
         if (!facts.alone() || bazaar(id) != null) {
             if (facts.bazaar(id) != null) a.acts.add(new Act("Open Bazaar", Kind.COMMAND, "bz " + e.plain()));
             else if (auction(id) > 0) a.acts.add(new Act("Open auctions", Kind.COMMAND, "ahs " + e.plain()));
@@ -750,6 +756,259 @@ public final class Ask {
         if (facts.alone()) a.notes.add("This is for " + whose() + ", which can't trade with other players, so the Bazaar and Auction House are left out."
                 + (facts.mode() == Mode.STRANDED ? " Stranded can't leave its island and Garden either, so what is only found elsewhere is out of reach." : ""));
         else if (usedAuctions || !costs.isEmpty() && facts.trouble().isEmpty() && !facts.waiting()) a.notes.add("Prices are from the last few minutes" + (usedAuctions ? ", and auctions are the cheapest Buy It Now" : "") + ".");
+    }
+
+    // ── rare drops ───────────────────────────────────────────────────────────
+
+    private static final Pattern TALISMANS = Pattern.compile("\\b(talismans?|talismens?|talis|accessor(?:y|ies))\\b"),
+            RARE = Pattern.compile("\\b(chances?|odds|drop ?rates?|rare|rarest|rarity|rarities|percent(?:age)?|rng|rngesus|rng ?meter|magic find|mf|how many (?:kills|runs|bosses|times)|luck|lucky)\\b"),
+            FIND = Pattern.compile(NUM + "\\s*(?:magic find|mf)\\b|\\b(?:magic find|mf)\\s*(?:of|is|=|:|at)?\\s*" + NUM),
+            TRIES = Pattern.compile("(?:\\b(?:after|in|for|from|with|of)\\s+)?" + NUM + "\\s*(?:kills?|runs?|bosses|times|tries|slayers?)\\b");
+    private static final int MOST_FIND = 500;
+    /** What the questions call bosses that go by a name of their own. */
+    private static final String[][] BOSSES = {{"(?:zombie|rev|revenant)\\s+slayer|revs?", "Revenant Horror"}, {"(?:spider|tara|tarantula)\\s+slayer|taras?", "Tarantula Broodfather"}, {"(?:wolf|sven)\\s+slayer|svens?", "Sven Packmaster"},
+            {"(?:enderman|eman|voidgloom)\\s+slayer|emans?|voidgloom(?!\\s+(?:seraph|radical|maniac|devotee|crazed))", "Voidgloom Seraph"}, {"(?:blaze|inferno|demonlord)\\s+slayer", "Inferno Demonlord"}, {"(?:vampire|vamp|riftstalker)\\s+slayer", "Riftstalker Bloodfiend"}};
+    private static final String[] FLOORS = {"Bonzo", "Scarf", "The Professor", "Thorn", "Livid", "Sadan", "Necron"};
+
+    /**
+     * What players call a chance like this one. The wiki gives the names with one number each, 20%, 5%, 1%, under 1%
+     * and far under 1%, so each takes in what is under the one before it, and the last starts at a tenth of a percent.
+     */
+    static String rarity(double odds) {
+        return odds >= .9999 ? "Guaranteed" : odds > .0501 ? "Occasional" : odds > .0101 ? "Rare" : odds > .0099 ? "Extraordinary" : odds >= .00099 ? "Pray RNGesus" : "RNGesus Incarnate";
+    }
+
+    /** 0.075%, without the noise of a long fraction. */
+    private static String percent(double odds) {
+        double p = odds * 100;
+        if (p >= 99.995) return "100%";
+        int digits = p >= 10 ? 1 : p >= 1 ? 2 : (int) Math.ceil(-Math.log10(p)) + 2;
+        return String.format(Locale.ROOT, "%." + Math.min(digits, 9) + "f", p).replaceAll("0+$", "").replaceAll("\\.$", "") + "%";
+    }
+
+    private static String oneIn(double odds) { return "1 in " + (odds > .1 ? trim(1 / odds) : full(1 / odds)); }
+
+    /** Chests at the end of a dungeon or a Kuudra fight, and what is dug up or opened, take no notice of Magic Find. */
+    private static boolean chest(Sources.Drop d) { return d.area().equals("The Catacombs") || d.mob().startsWith("Kuudra") || d.mob().endsWith("Gift"); }
+
+    private static String unit(Sources.Drop d) { return d.mob().endsWith("Gift") ? "gifts" : chest(d) ? "runs" : "kills"; }
+
+    /** Answers about chances, or null when that isn't what was asked. */
+    private Answer drops() {
+        if (!RARE.matcher(low).find() || says("price", "cost", "costs", "worth", "how to get", "how do i get", "how do you get", "recipe", "craft", "sell")) return null;
+        Double typed = typed(FIND);
+        double find = typed == null ? -1 : Math.min(MOST_FIND, typed);
+        String rest = FIND.matcher(low).replaceAll(" ");
+        Matcher t = TRIES.matcher(rest);
+        double tries = 0;
+        if (t.find()) {
+            tries = Math.min(1e9, number(t.group(1), t.group(2)));
+            rest = t.replaceFirst(" ");
+        }
+        boolean meter = rest.matches(".*\\brng ?meter\\b.*");
+        rest = rest.replaceAll("\\b(drop ?rates?|chances?|odds|rarest|rarity|rarities|percent(age)?|rng ?meter|rngesus|incarnate|pray|magic find|mf|rng|lucky?|kills?|runs?|bosses|times|meter|mean|means|crazy|insane|very|names?|tiers?|different|all|kinds?|system|affect|affects|work|works|increase|more|see|seeing|average|list)\\b", " ");
+        // "Rare" is a pet's rarity too.
+        if (!rest.matches(".*\\bpets?\\b.*")) rest = rest.replaceAll("\\brare\\b", " ");
+        for (String[] b : BOSSES) rest = rest.replaceAll("\\b(?:" + b[0] + ")\\b(?!\\s+(?:sword|minion|flesh|viscera|falchion|silk|web|catalyst|boots|chestplate|helmet|leggings|talisman|ring|relic))", b[1]);
+        String boss = "";
+        Matcher floor = Pattern.compile("\\b(?:(master mode|master|mm|catacombs)\\s+)?(?:(?:floor\\s*|f)([1-7])|m([1-7])|floor\\s+(i|ii|iii|iv|v|vi|vii))\\b").matcher(rest);
+        if (floor.find()) {
+            int n = floor.group(4) != null ? List.of("i", "ii", "iii", "iv", "v", "vi", "vii").indexOf(floor.group(4)) : Integer.parseInt(floor.group(2) != null ? floor.group(2) : floor.group(3)) - 1;
+            boolean master = floor.group(3) != null || floor.group(1) != null && floor.group(1).startsWith("m") || rest.contains("master mode");
+            Sources.Mob m = Sources.MOBS.get(FLOORS[n] + (master ? " (Master Mode)" : ""));
+            List<String> left = Names.subject(rest.replace(floor.group(), " ").replace("master mode", " ").replaceAll("\\b(catacombs|dungeons?|floor)\\b", " "));
+            if (m != null && left.isEmpty()) return rare(m, find, tries);
+            rest = floor.replaceFirst(" ");
+            if (m != null) boss = m.name;
+        }
+        List<String> about = Names.subject(rest);
+        if (about.isEmpty()) return says("rarest") || says("rare drops") && !says("what are rare drops") ? rarest() : names(find);
+        List<Names.Hit<Recipes.Entry>> items = Names.items(about, Names.words(rest));
+        List<Names.Hit<Sources.Mob>> mobs = Names.among(about, Sources.MOBS.values(), m -> m.name);
+        mobs.sort((x, y) -> Math.abs(x.score() - y.score()) > .001 ? Double.compare(y.score(), x.score()) : y.what().loot.size() - x.what().loot.size());
+        double item = top(items), mob = top(mobs);
+        boolean from = says("from") || says("drops") || says("loot");
+        if (mob >= SURE && (mob > item || from && mob >= item - .12)) return rare(mobs.getFirst().what(), find, tries);
+        if (item < SURE) return null;
+        // Of things called the same, the one that drops.
+        Recipes.Entry e = items.getFirst().what();
+        for (Names.Hit<Recipes.Entry> h : items) if (h.score() > item - .01 && h.what().plain().equals(e.plain()) && !Sources.drops(h.what().id()).isEmpty()) { e = h.what(); break; }
+        return chance(e, find, tries, meter, boss);
+    }
+
+    private static double lucky(Sources.Drop d, double find) { return chest(d) ? d.odds() : Math.min(1, d.odds() * (1 + Math.max(0, find) / 100)); }
+
+    /** @param boss the one the question named, which comes first */
+    private Answer chance(Recipes.Entry e, double find, double tries, boolean meter, String boss) {
+        String id = e.id(), name = e.plain() + (Names.pet(id) ? " pet" : "");
+        List<Sources.Drop> drops = new ArrayList<>(Sources.drops(id).stream().filter(d -> d.odds() > 0).toList());
+        drops.sort((x, y) -> x.mob().equals(boss) != y.mob().equals(boss) ? x.mob().equals(boss) ? -1 : 1 : Double.compare(y.odds(), x.odds()));
+        if (drops.isEmpty()) {
+            Answer a = get(e);
+            List<Sources.Drop> odd = Sources.drops(id);
+            String text = !odd.isEmpty() && !odd.getFirst().chance().isEmpty() ? ("It drops from " + drop(odd.getFirst()) + ".").replace(" .", " 0.")
+                    : !odd.isEmpty() ? "It drops from " + odd.getFirst().mob() + ", but nobody has worked out the exact chance."
+                    : Sources.found(id) != null ? "No mob drops it, so it has no kill chance. Here is where it comes from."
+                    : "Clover knows no drop chance for this one, so here is how you get it.";
+            a.says.addFirst(text);
+            return a;
+        }
+        Answer a = new Answer("How rare is " + name + "?", id);
+        Sources.Drop d = drops.getFirst();
+        double base = d.odds(), odds = lucky(d, find);
+        a.says.add(base >= .9999 ? d.mob() + " drops it every time." : d.mob() + (d.area().isEmpty() ? "" : " in " + in(d.area())) + " drops it " + percent(base) + " of the time, or " + oneIn(base) + ". That's " + called(base) + ".");
+        if (find >= 0 && base < 1) a.says.add(chest(d) ? "Magic Find doesn't change that." : "With " + full(find) + " Magic Find it's " + percent(odds) + ", or " + oneIn(odds) + ".");
+        String unit = unit(d);
+        if (tries > 0 && odds < 1) a.says.add("Over " + full(tries) + " " + unit + ", the chance of at least one is " + percent(1 - Math.pow(1 - odds, tries)) + ".");
+        if (odds < 1) {
+            List<Row> rows = a.section("How many " + unit + " it takes" + (find > 0 && !chest(d) ? " with " + full(find) + " Magic Find" : ""));
+            rows.add(Row.of(id, "On average", full(Math.ceil(1 / odds)), "One drop for this many " + unit + " over a long time"));
+            rows.add(Row.of(id, "For an even chance of one", full(Math.ceil(Math.log(.5) / Math.log1p(-odds))), "Half of all players have one by then"));
+            rows.add(Row.of(id, "To be 90% sure of one", full(Math.ceil(Math.log(.1) / Math.log1p(-odds))), "One in ten players is still without"));
+        }
+        for (Sources.Meter m : Sources.meters(id)) {
+            Sources.Drop of = drops.stream().filter(x -> x.mob().equals(m.mob()) || x.mob().startsWith(m.mob() + " ") && !x.mob().endsWith("(Master Mode)")).findFirst().orElse(null);
+            if (of == null) continue;
+            boolean run = of.area().equals("The Catacombs");
+            int tier = of.mob().endsWith(" V") ? 1500 : of.mob().endsWith(" IV") ? 500 : 100;
+            List<Row> rows = a.sections.stream().filter(x -> x.heading().equals("RNG meter")).findFirst().map(Answer.Section::rows).orElseGet(() -> a.section("RNG meter"));
+            // The Rift's slayer gives far less XP, so its count isn't worked out.
+            String many = run ? "About " + full(Math.ceil(m.needs() / 300.0)) + " runs at 300 score" : of.mob().startsWith("Riftstalker") ? "" : "About " + full(Math.ceil(m.needs() / (double) tier)) + " bosses of the tier that drops it most, " + tier + " XP each";
+            rows.add(Row.of(id, m.mob(), full(m.needs()) + (run ? " score" : " XP"), many));
+            if (meter && rows.size() == 1) a.says.add("Picked on the RNG meter, it's certain after " + full(m.needs()) + (run ? " Dungeon Score." : " Slayer XP."));
+        }
+        if (base < .9999 && !chest(d) && find < 0) {
+            List<Row> rows = a.section("With Magic Find");
+            for (int n : new int[]{100, 200, 300}) rows.add(Row.of(null, full(n) + " Magic Find", percent(lucky(d, n)), oneIn(lucky(d, n))).click(new Act("", Kind.ASK, "drop chance of " + ask(id) + " with " + n + " magic find")));
+        }
+        List<Row> rows = a.section("Who drops it");
+        for (Sources.Drop x : drops.subList(0, Math.min(8, drops.size()))) {
+            double p = lucky(x, find);
+            rows.add(Row.of(null, x.mob() + (x.level() > 0 ? " (level " + x.level() + ")" : ""), percent(p), join(rarity(x.odds()), join(x.area(), p >= 1 ? "" : oneIn(p)))).click(new Act("", Kind.ASK, "rare drops from " + x.mob())));
+        }
+        if (!a.sections.stream().filter(x -> x.heading().equals("RNG meter")).toList().isEmpty()) a.notes.add("While the meter fills, the drop you picked gets likelier too, up to three times.");
+        luck(a, find, chest(d), unit);
+        a.acts.add(new Act("How to get it", Kind.ASK, "how to get " + ask(id)));
+        a.acts.add(new Act("Rarity names", Kind.ASK, "drop rarities"));
+        a.acts.add(new Act("Wiki", Kind.LINK, Sources.wiki(id)));
+        return a;
+    }
+
+    private static String called(double odds) {
+        String r = rarity(odds);
+        return switch (r) {
+            case "Occasional", "Extraordinary" -> "an " + r.toLowerCase(Locale.ROOT) + " drop";
+            case "Rare" -> "a rare drop";
+            case "Pray RNGesus" -> "a \"Pray RNGesus\" drop, under 1%";
+            default -> "an \"RNGesus Incarnate\" drop, the rarest kind";
+        };
+    }
+
+    private void luck(Answer a, double find, boolean chest, String unit) {
+        if (chest) a.notes.add("Magic Find doesn't change what is in " + (unit.equals("gifts") ? "a gift." : "a reward chest."));
+        else if (find < 0) a.notes.add("Chances are before Magic Find. Add yours to the question, like \"with 200 magic find\".");
+        else a.notes.add("Magic Find multiplies a chance: 100 of it doubles one. It counts up to " + MOST_FIND + ", and not for dungeon chests.");
+        a.notes.add("Every " + unit.substring(0, unit.length() - 1) + " is a fresh roll, so a dry streak doesn't make the next one likelier, unless a meter is filling.");
+    }
+
+    /** What a mob drops 5% of the time or less, which is what the game calls out in chat. */
+    private Answer rare(Sources.Mob m, double find, double tries) {
+        List<Sources.Drop> loot = new ArrayList<>();
+        Map<Sources.Drop, String> of = new HashMap<>();
+        Set<String> seen = new HashSet<>();
+        for (Sources.Loot l : m.loot) {
+            Sources.Drop d = new Sources.Drop(m.name, l.count(), l.chance(), m.area, m.level);
+            if (d.odds() <= 0 || d.odds() > .0501 || !seen.add(l.id())) continue;
+            // Two can be alike in all but the item.
+            loot.add(d = new Sources.Drop(m.name + "\0" + l.id(), l.count(), l.chance(), m.area, m.level));
+            of.put(d, l.id());
+        }
+        if (loot.isEmpty()) {
+            Answer a = mob(m);
+            a.says.addFirst("Nothing it drops is rarer than 5%.");
+            return a;
+        }
+        loot.sort((x, y) -> Double.compare(x.odds(), y.odds()));
+        Answer a = new Answer("Rare drops from " + m.name, of.get(loot.getFirst()));
+        boolean chest = chest(new Sources.Drop(m.name, 1, "", m.area, m.level));
+        String unit = unit(new Sources.Drop(m.name, 1, "", m.area, m.level));
+        Sources.Drop first = loot.getFirst();
+        a.says.add("The rarest is " + Recipes.known(of.get(first)).plain() + " at " + percent(first.odds()) + ", or " + oneIn(first.odds()) + ". That's " + called(first.odds()) + ".");
+        double none = 1;
+        for (Sources.Drop d : loot) none *= 1 - (chest ? d.odds() : Math.min(1, d.odds() * (1 + Math.max(0, find) / 100)));
+        a.says.add("Any one of these " + loot.size() + " comes about once in " + full(Math.max(1, 1 / (1 - none))) + " " + unit + (find > 0 && !chest ? " with " + full(find) + " Magic Find." : "."));
+        List<Row> rows = a.section("Rarest first" + (find > 0 && !chest ? ", with " + full(find) + " Magic Find" : ""));
+        for (Sources.Drop d : loot) {
+            double p = chest ? d.odds() : Math.min(1, d.odds() * (1 + Math.max(0, find) / 100));
+            rows.add(Row.of(of.get(d), Recipes.known(of.get(d)).plain() + (d.count() > 1 ? " x" + full(d.count()) : ""), percent(p),
+                    rarity(d.odds()) + ", " + oneIn(p) + (tries > 0 ? ", " + percent(1 - Math.pow(1 - p, tries)) + " over " + full(tries) + " " + unit : "")).click(new Act("", Kind.ASK, "drop chance of " + ask(of.get(d)))));
+        }
+        luck(a, find, chest, unit);
+        a.acts.add(new Act("Everything it drops", Kind.ASK, "what does " + m.name + " drop"));
+        a.acts.add(new Act("Rarity names", Kind.ASK, "drop rarities"));
+        a.acts.add(new Act("Wiki", Kind.LINK, search(m.name.replace(" (Master Mode)", ""))));
+        return a;
+    }
+
+    /** The rarest drops there are, dyes apart, since every mob has one of those at a chance next to nothing. */
+    private Answer rarest() {
+        Map<String, Sources.Drop> best = new HashMap<>();
+        for (Sources.Mob m : Sources.MOBS.values()) for (Sources.Loot l : m.loot) {
+            Sources.Drop d = new Sources.Drop(m.name, l.count(), l.chance(), m.area, m.level);
+            if (d.odds() > 0 && !l.id().startsWith("DYE_")) best.merge(l.id(), d, (x, y) -> x.odds() >= y.odds() ? x : y);
+        }
+        List<Map.Entry<String, Sources.Drop>> all = new ArrayList<>(best.entrySet());
+        all.sort((x, y) -> Double.compare(x.getValue().odds(), y.getValue().odds()));
+        Answer a = new Answer("The rarest drops in SkyBlock", all.getFirst().getKey());
+        a.says.add("The rarest one Clover knows is " + Recipes.known(all.getFirst().getKey()).plain() + ", " + oneIn(all.getFirst().getValue().odds()) + " from " + all.getFirst().getValue().mob() + ".");
+        List<Row> rows = a.section("At their best chance");
+        for (Map.Entry<String, Sources.Drop> e : all.subList(0, Math.min(30, all.size())))
+            rows.add(Row.of(e.getKey(), Recipes.known(e.getKey()).plain(), percent(e.getValue().odds()), rarity(e.getValue().odds()) + ", " + oneIn(e.getValue().odds()) + " from " + e.getValue().mob())
+                    .click(new Act("", Kind.ASK, "drop chance of " + ask(e.getKey()))));
+        a.notes.add("Dyes are left out, as nearly every one is rarer than all of these. Ask about one by name for its chance.");
+        a.acts.add(new Act("Rarity names", Kind.ASK, "drop rarities"));
+        return a;
+    }
+
+    private Answer names(double find) {
+        Answer a = new Answer("How rare drops are named", "RECOMBOBULATOR_3000");
+        a.says.add("Each drop has a chance, and the names below say how small it is. The game calls out a drop in chat when its chance is 5% or less.");
+        a.says.add("Magic Find multiplies the chance, so 100 of it doubles it and 200 triples it" + (find > 0 ? ". With " + full(find) + ", a 1% drop becomes " + percent(Math.min(1, .01 * (1 + find / 100))) + "." : "."));
+        List<Row> rows = a.section("From common to rarest");
+        rows.add(Row.of("REVENANT_FLESH", "Guaranteed", "100%", "Every kill").click(new Act("", Kind.ASK, "drop chance of revenant flesh")));
+        rows.add(Row.of("FOUL_FLESH", "Occasional", "around 20%", "Such as Foul Flesh, at 10%").click(new Act("", Kind.ASK, "drop chance of foul flesh")));
+        rows.add(Row.of("NULL_ATOM", "Rare", "around 5%", "Such as Null Atom, at 5%").click(new Act("", Kind.ASK, "drop chance of null atom")));
+        rows.add(Row.of("HAZMAT_ENDERMAN", "Extraordinary", "around 1%", "Such as Hazmat Enderman, at 1%").click(new Act("", Kind.ASK, "drop chance of hazmat enderman")));
+        rows.add(Row.of("BEHEADED_HORROR", "Pray RNGesus", "under 1%", "Such as Beheaded Horror, at 0.1%").click(new Act("", Kind.ASK, "drop chance of beheaded horror")));
+        rows.add(Row.of("JUDGEMENT_CORE", "RNGesus Incarnate", "far under 1%", "Such as Judgement Core, at 0.075%").click(new Act("", Kind.ASK, "drop chance of judgement core")));
+        a.notes.add("An item's own rarity, like epic or legendary, is something else. It says how good the item is, not how often it drops.");
+        a.notes.add("Where one name ends and the next begins isn't written down exactly, so Clover goes by the nearest.");
+        a.acts.add(new Act("The rarest drops", Kind.ASK, "rarest drops"));
+        a.acts.add(new Act("Wiki", Kind.LINK, WIKI + "w/Drop_Chance"));
+        return a;
+    }
+
+    // ── talismans ────────────────────────────────────────────────────────────
+
+    private Answer talismans() {
+        Talismans.Guide g = Talismans.guide(facts, Market.all(), Market.listing(), TalismanBag.owned());
+        Answer a = new Answer("The easiest talismans to get", "SPEED_TALISMAN");
+        a.waiting = a.depends = true;
+        boolean value = says("value", "cheapest", "best");
+        List<Talismans.Step> steps = new ArrayList<>(g.missing());
+        if (value) steps.sort((x, y) -> Double.compare(x.value(), y.value()));
+        steps = steps.subList(0, Math.min(15, steps.size()));
+        if (steps.isEmpty()) a.says.add("You have every talisman there is.");
+        else {
+            int gain = steps.stream().mapToInt(Talismans.Step::gain).sum();
+            a.says.add("Start with " + Recipes.known(steps.getFirst().id()).plain() + ". " + end(g.brief(steps.getFirst())) + (steps.size() < 2 ? "" : " These " + steps.size() + " add " + gain + " Accessory Power together."));
+        }
+        if (!TalismanBag.seen()) a.says.add("Open your Accessory Bag once, and the ones you have are left out.");
+        List<Row> rows = a.section(value ? "Most power for the least" : "Easiest first");
+        for (Talismans.Step s : steps) rows.add(Row.of(s.id(), Recipes.known(s.id()).plain(), "+" + s.gain(), s.price() + ". " + g.brief(s)).click(new Act("", Kind.GUIDE, s.id())));
+        a.acts.add(new Act("Open the Talisman Guide", Kind.GUIDE, ""));
+        a.notes.add("This is for " + whose() + (facts.alone() ? ", which can't trade with other players, so it goes by getting them yourself." : ", with today's cheapest prices.") + " Times are rough guesses.");
+        return a;
     }
 
     // ── the other questions ──────────────────────────────────────────────────
@@ -873,10 +1132,11 @@ public final class Ask {
         List<Row> rows = a.section("Drops");
         for (Sources.Loot l : best.values()) {
             double o = odds(l);
-            rows.add(Row.of(l.id(), Recipes.known(l.id()).plain() + (l.count() > 1 ? " x" + full(l.count()) : ""), l.chance(), o > 0 && o < 1 ? "about " + full(Math.ceil(1 / o)) + " kills" : "")
+            rows.add(Row.of(l.id(), Recipes.known(l.id()).plain() + (l.count() > 1 ? " x" + full(l.count()) : ""), l.chance(), o > 0 && o < 1 ? rarity(o) + ", about " + full(Math.ceil(1 / o)) + " kills" : "")
                     .click(new Act("", Kind.ASK, "how to get " + ask(l.id()))));
         }
         a.notes.add("Kills are the average before Magic Find.");
+        if (best.values().stream().anyMatch(l -> odds(l) > 0 && odds(l) <= .0501)) a.acts.add(new Act("Rare drops only", Kind.ASK, "rare drops from " + m.name));
         a.acts.add(new Act("Wiki", Kind.LINK, search(m.name)));
         return a;
     }
@@ -898,7 +1158,7 @@ public final class Ask {
     private Answer lost(List<Names.Hit<Recipes.Entry>> items, List<Names.Hit<Sources.Mob>> mobs, List<Names.Hit<Sources.Person>> people) {
         Answer a = new Answer("Clover isn't sure about that one", null);
         a.found = false;
-        a.says.add("It answers how to get items, what they cost, who drops or sells them, and what farming makes. For anything else, look it up on the wiki.");
+        a.says.add("It answers how to get items, what they cost, who drops or sells them, how rare a drop is, the easiest talismans, and what farming makes. For anything else, look it up on the wiki.");
         List<Row> rows = a.section("Did you mean");
         List<String> seen = new ArrayList<>();
         for (Names.Hit<Recipes.Entry> h : items) if (h.score() > .5 && rows.size() < 5 && !seen.contains(h.what().plain())) {

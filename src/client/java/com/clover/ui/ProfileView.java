@@ -28,7 +28,11 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
-            new Release("v0.20.4", "Ask Clover knows your profile", List.of(
+            new Release("v0.20.4", "Talismans, Museum and Dwarven Mines", List.of(
+                    "Type /talismans for the easiest ones to get, or open your Accessory Bag",
+                    "The Museum menu lists what you're missing and what you can craft",
+                    "Raffle tickets light up in the Dwarven Mines, and a timer shows the king",
+                    "Ask Clover about drop chances, like how rare is a Judgement Core",
                     "Ironman, Stranded and Bingo profiles get answers without the Bazaar and Auction House",
                     "They list everything left to gather and where it comes from")),
             new Release("v0.20.3", "Page names and Minecraft particles", List.of(

@@ -140,6 +140,8 @@ public class CloverClient implements ClientModInitializer {
             registry.add(SlotLock.module());
             registry.add(com.clover.craft.RecipeHud.module());
             registry.add(com.clover.ask.AskClover.module());
+            registry.add(com.clover.ask.TalismanBag.module());
+            registry.add(com.clover.ask.MuseumHelper.module());
             registry.add(com.clover.qol.ArmorHex.module());
             registry.add(AuctionTotal.module());
             registry.add(Alerts.module());
@@ -151,6 +153,8 @@ public class CloverClient implements ClientModInitializer {
             registry.add(MiningHud.commissions());
             registry.add(MiningHud.powder());
             registry.add(MiningHud.forge());
+            registry.add(com.clover.mining.RaffleTickets.module());
+            registry.add(com.clover.mining.DwarvenKings.module());
             registry.add(com.clover.rift.RiftGuide.module());
             FeatureCatalog.publicLayout(registry);
             Config.load(registry);
@@ -189,6 +193,8 @@ public class CloverClient implements ClientModInitializer {
         SlotLock.init();
         com.clover.craft.RecipeHud.init();
         com.clover.ask.AskClover.init();
+        com.clover.ask.TalismanBag.init();
+        com.clover.ask.MuseumHelper.init();
         com.clover.qol.ArmorHex.init();
         Alerts.init();
         DropAlerts.init();
@@ -199,6 +205,8 @@ public class CloverClient implements ClientModInitializer {
         SnapshotStore.init();
         com.clover.dungeon.PartyHealth.init();
         MiningHud.init();
+        com.clover.mining.RaffleTickets.init();
+        com.clover.mining.DwarvenKings.init();
         com.clover.rift.RiftGuide.init();
         com.clover.update.Updater.init();
         HudElementRegistry.addLast(id("alert"), (g, delta) -> Alert.draw(g));
@@ -207,6 +215,7 @@ public class CloverClient implements ClientModInitializer {
 
         // Opened next tick, because the chat screen that ran the command closes itself after this returns.
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, ctx) -> dispatcher.register(asking("ask")));
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, ctx) -> dispatcher.register(talismans("talismans")));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, ctx) ->
                 dispatcher.register(ClientCommands.literal("clover").executes(c -> {
                     Minecraft mc = Minecraft.getInstance();
@@ -215,7 +224,7 @@ public class CloverClient implements ClientModInitializer {
                 }).then(ClientCommands.literal("recipes").executes(c -> {
                     Minecraft.getInstance().schedule(com.clover.craft.RecipeHud::open);
                     return 1;
-                })).then(asking("ask")).then(ClientCommands.literal("alert").then(ClientCommands.argument("words", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c -> {
+                })).then(talismans("talismans")).then(asking("ask")).then(ClientCommands.literal("alert").then(ClientCommands.argument("words", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c -> {
                     c.getSource().sendFeedback(net.minecraft.network.chat.Component.literal(
                             com.clover.hud.ChatAlerts.add(com.mojang.brigadier.arguments.StringArgumentType.getString(c, "words"))));
                     return 1;
@@ -227,7 +236,7 @@ public class CloverClient implements ClientModInitializer {
             // The game only hears letters while one of its own text boxes has focus. These draw their own.
             if (menu(screen) || screen instanceof HudPlacementScreen || screen instanceof com.clover.ui.SlotScreen
                     || screen instanceof com.clover.custom.CustomizeScreen || screen instanceof com.clover.ui.RecipeScreen
-                    || screen instanceof com.clover.ui.AskScreen)
+                    || screen instanceof com.clover.ui.AskScreen || screen instanceof com.clover.ui.TalismanScreen)
                 client.onTextInputFocusChange(screen, true);
             if (menu(screen) || screen instanceof HudPlacementScreen)
                 ScreenEvents.remove(screen).register(s -> Config.save(registry()));
@@ -236,6 +245,13 @@ public class CloverClient implements ClientModInitializer {
         // Building the registry loads the config, so do it now rather than on the first open.
         // After the inits above: restoring HUD positions needs the readouts registered.
         registry();
+    }
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> talismans(String name) {
+        return ClientCommands.literal(name).executes(c -> {
+            Minecraft.getInstance().schedule(() -> com.clover.ask.TalismanBag.open(null));
+            return 1;
+        });
     }
 
     /** /ask on its own opens the question box, and with a question it opens the answer. */

@@ -3,7 +3,7 @@
 A Hypixel Skyblock client mod for Minecraft 26.3 on Fabric, built from Goopendium. It shows
 information and changes how things look: mining, pet and armor readouts, ability
 cooldowns, storage previews, Ender Node glow, a guide through the whole Rift, an item customizer, alerts and visual options. It has no gameplay
-automation, shows no mobs, players or items through walls and has nothing tied to dragsim.co.
+automation and shows no mobs, players or items through walls, except the tickets of the Dwarven Mines raffle, which has a switch. It has nothing tied to dragsim.co.
 
 What Hypixel writes in chat, menus and the tab list was taken from public sources, so a
 readout can go quiet if Hypixel rewords something.
@@ -15,6 +15,7 @@ Minecraft 26.3, Fabric Loader 0.20.1+, Fabric API 0.170.0+ and Java 25.
 - Right Shift opens the menu (rebindable in Controls)
 - `/clover` opens it too
 - `/ask` answers questions about SkyBlock, such as `/ask how to get Glacial Scythe the fastest way`
+- `/talismans` opens the Talisman Guide
 - `/clover recipes` opens the recipe browser; set a Recipe key in its settings to open it over any item
 - With Toggle Sprint on (under General), the game's sprint key switches sprinting on and off
 
@@ -42,11 +43,27 @@ Item Customizer turn all sending and seeing off. Turning sending off also remove
 Type `/ask` and a question, or set an Ask key. It answers how to get an item and the fastest and cheapest way, what
 something costs, what a mob drops, where an NPC is, and how many crops, coins and collection farming makes in an hour.
 Nicknames and small typos are fine. Your farming fortune is read from the Stats widget in the tab list, or type it:
-"carrots an hour with 1500 fortune". Anything it doesn't know, it offers to look up on the wiki in your browser.
+"carrots an hour with 1500 fortune". Ask about rare drops too, such as "how rare is a judgement core with 200 magic find"
+or "rare drops from floor 7". Anything it doesn't know, it offers to look up on the wiki in your browser.
 
 Answers are worked out inside the game, so your question isn't sent anywhere. Prices are looked up only when you ask:
 Bazaar and NPC prices from Hypixel, and auction prices from [SkyCofl](https://sky.coflnet.com), which is sent the ids of the items.
 Where items come from is taken from the [NotEnoughUpdates item list](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO) (MIT).
+
+## Talismans and the Museum
+`/talismans` lists every accessory by how easy it is to get, with the steps, for normal and Ironman profiles. The easiest
+ones you're missing also show beside your Accessory Bag. Open each page of the bag once so Clover knows what you have.
+
+On the right of the Museum's menus, Clover lists what isn't donated yet, the easiest first. It learns that from the pages
+you open. The box on top of the menu lists what you have all the parts for, and a click opens Hypixel's own recipe menu.
+How long things take is a rough guess, there to put the quick ones first. What you own and donated stays in `config/clover/`.
+
+## Dwarven Mines
+Raffle tickets on the ground light up during the raffle, through walls and whatever is in front. Seeing things through
+walls can be against Hypixel's rules, so use that at your own risk, or turn off Through walls under Mining, Raffle Tickets.
+
+The Dwarven King timer shows who is king and who is next. The king changes every 20 minutes. Clover works out who it
+is from the SkyBlock date, and goes by what the game shows if that is ever someone else.
 
 ## Recipes
 Every crafting and forge recipe, with a search. Star items to keep their materials on your screen, with how

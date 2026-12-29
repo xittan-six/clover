@@ -73,13 +73,13 @@ final class MenuIcons {
             case "visual.gifs" -> SPARKLES;
             case "hud.armor", "visual.rarity", "inventory.armorHex" -> SHIRT;
             case "hud.pet" -> FLAME;
-            case "hud.cooldowns" -> CLOCK;
-            case "hud.inventoryPreview", "visual.fullbright", "visual.noFog" -> EYE;
+            case "hud.cooldowns", "mining.king" -> CLOCK;
+            case "hud.inventoryPreview", "visual.fullbright", "visual.noFog", "mining.raffle" -> EYE;
             case "qol.commands", "inventory.slotLock", "inventory.keyProfiles" -> KEYBOARD;
             case "visual.camera", "visual.etherwarp" -> CROSSHAIR;
             case "visual.animations", "qol.toggleSprint" -> PLAY;
             case "qol.auctionTotal", "hud.powder", "hud.scoreboard" -> CHART;
-            case "chat.drops" -> STAR;
+            case "chat.drops", "tools.talismans", "tools.museum" -> STAR;
             case "alerts" -> BELL;
             case "hud.commissions", "inventory.recipes" -> SCROLL;
             case "inventory.style" -> PALETTE;

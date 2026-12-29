@@ -30,7 +30,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class Market implements Facts {
     private static final String BAZAAR = "https://api.hypixel.net/v2/skyblock/bazaar", ITEMS = "https://api.hypixel.net/v2/resources/skyblock/items",
-            AUCTIONS = "https://sky.coflnet.com/api/auctions/tag/";
+            AUCTIONS = "https://sky.coflnet.com/api/auctions/tag/",
+            CHEAPEST = "https://sky.coflnet.com/api/prices/neu";
     private static final long FRESH = 5 * 60_000, AGAIN = 30_000, WEEK = 7L * 24 * 3600_000;
 
     private record Price(double coins, long at) { }
@@ -46,7 +47,9 @@ public final class Market implements Facts {
     private static volatile Map<String, Double> npc = Map.of();
     private static final Map<String, Price> BINS = new ConcurrentHashMap<>();
     private static final Set<String> ASKING = ConcurrentHashMap.newKeySet();
-    private static volatile long bazaarAt, bazaarTried, npcTried;
+    /** The cheapest of everything at once, for a guide to hundreds of items. */
+    private static volatile Map<String, Double> cheapest = Map.of();
+    private static volatile long bazaarAt, bazaarTried, npcTried, cheapestAt, cheapestTried;
     private static volatile String trouble = "";
     /** Goes up whenever something arrives, so an open answer knows to work itself out again. */
     private static final AtomicInteger NEWS = new AtomicInteger();
@@ -112,6 +115,23 @@ public final class Market implements Facts {
             }, () -> { });
         }
     }
+
+    /** Every item's cheapest auction, or an empty map until it is here. Asks for it unless it is recent. */
+    static Map<String, Double> all() {
+        refresh();
+        long now = System.currentTimeMillis();
+        if (now - cheapestAt > FRESH * 2 && now - cheapestTried > AGAIN) {
+            cheapestTried = now;
+            look("all", () -> {
+                cheapest = numbers(JsonParser.parseString(fetch(CHEAPEST)).getAsJsonObject());
+                cheapestAt = System.currentTimeMillis();
+            }, () -> { });
+        }
+        return cheapest;
+    }
+
+    /** Whether that list is still on its way for the first time. */
+    static boolean listing() { return ASKING.contains("all") || ASKING.contains("bazaar"); }
 
     static Map<String, Bazaar> readBazaar(JsonObject root) {
         Map<String, Bazaar> out = new HashMap<>();

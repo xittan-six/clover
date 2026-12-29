@@ -30,8 +30,8 @@ import java.util.concurrent.CompletableFuture;
 public final class AskScreen extends Screen {
     private static final int HEAD = 32, PAD = 12, WIDEST = 460, LONGEST = 160;
     private static final String[] EXAMPLES = {"How do I get Glacial Scythe the fastest way?", "How much money would I make an hour farming carrots?",
-            "What's the best crop to farm for money?", "What does a Yeti drop?", "How much is a Recombobulator?", "Where is the Wool Weaver?"};
-    private static final String[] EXAMPLE_ICONS = {"GLACIAL_SCYTHE", "CARROT_ITEM", "ENCHANTED_HAY_BALE", "BLUE_ICE_HUNK", "RECOMBOBULATOR_3000", null};
+            "What's the best crop to farm for money?", "What does a Yeti drop?", "What's the drop chance of a Judgement Core?", "What are the easiest talismans to get?", "How much is a Recombobulator?", "Where is the Wool Weaver?"};
+    private static final String[] EXAMPLE_ICONS = {"GLACIAL_SCYTHE", "CARROT_ITEM", "ENCHANTED_HAY_BALE", "BLUE_ICE_HUNK", "JUDGEMENT_CORE", "SPEED_TALISMAN", "RECOMBOBULATOR_3000", null};
 
     private final Font font = CloverFont.get();
     private final Screen parent;
@@ -116,6 +116,7 @@ public final class AskScreen extends Screen {
         switch (a.kind()) {
             case ASK -> ask(a.value(), true);
             case RECIPE -> minecraft.gui.setScreen(new RecipeScreen(this, a.value()));
+            case GUIDE -> minecraft.gui.setScreen(new TalismanScreen(this, a.value().isEmpty() ? null : a.value()));
             case LINK -> ConfirmLinkScreen.confirmLinkNow(this, URI.create(a.value()));
             case COMMAND -> {
                 minecraft.gui.setScreen(null);

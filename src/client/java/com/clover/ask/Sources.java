@@ -26,6 +26,12 @@ final class Sources {
 
     /** {@code chance} as the game's players write it, "0.075%", or "" when it isn't known. */
     record Drop(String mob, int count, String chance, String area, int level) {
+        int seconds() {
+            int s = Sources.seconds(mob);
+            // Between a dungeon's doors, and with the rooms it isn't in.
+            return area.equals("The Catacombs") ? Math.max(45, s) : s;
+        }
+
         /** From 0 to 1, or 0 for one that isn't a plain percentage. */
         double odds() {
             try {
@@ -36,11 +42,33 @@ final class Sources {
         }
     }
 
+    /** The ones that take a boat, an event or a boss fight to meet. The rest are about ten seconds each. */
+    private static final String SEA = "Nurse Shark|Blue Shark|Tiger Shark|Sea .*|Squid|Agarimoo|Catfish|Carrot King|Water Hydra|Rider of the Deep|Guardian Defender|Deep Sea Protector|Chillblade|Chillshot|Hydrospear|Oasis .*|Frozen Steve|Frosty|Grinch|Nutcracker|"
+            + "Snapping Turtle|Dumpster Diver|Trash Gobbler|Bayou .*|Banshee|Magma Slug|Moogma|Lava Leech|Pyroclastic Worm|Fire Eel|Taurus|Flaming Worm|Water Worm|Poisoned Water Worm|Trick or Treater|Tadgang|Ent|Wetwing|Wet Wing|Phantom Spirit|Scarecrow|Werewolf",
+            RARE = "Great White Shark|The Loch Emperor|Yeti|Reindrake|Nightmare|Grim Reaper|Phantom Fisher|Thunder|Lord Jawbus|Kuudra.*|Titanoboa|Wiki Tiki|Alligator|Ragnarok|Plhlegblast|Abyssal Miner|Zombie Miner|Goldolot|Blue Ringed Octopus|Headless Horseman|Vanquisher|"
+            + ".*Minos Inquisitor|.*King Minos|.*Manticore|.*Sphinx|Millennia-Aged Blaze|Broodmother|Ashfang|Bladesoul|Barbarian Duke X|Mage Outlaw|Magma Boss|Queen Ant|Bat Piñata|Giant Isopod";
+
+    /** Roughly how long one takes to find and kill, only to tell a quick way from a slow one. */
+    private static int seconds(String mob) {
+        if (mob.contains("Master Mode")) return 900;
+        if (mob.matches("Bonzo|Scarf|The Professor|Thorn|Livid|Sadan|Necron")) return 420;
+        if (mob.matches("(Revenant Horror|Tarantula Broodfather|Sven Packmaster|Voidgloom Seraph|Inferno Demonlord|Riftstalker Bloodfiend) .*")) return 100;
+        // A dragon is one of seven by chance, and the Superior one far less often than the others.
+        if (mob.endsWith(" Ender Dragon")) return mob.startsWith("Superior") ? 36_000 : 5400;
+        if (mob.matches(RARE + "|Arachne")) return 600;
+        if (mob.equals("Arachne's Keeper") || mob.endsWith(" Gift")) return 120;
+        if (mob.matches(SEA) || mob.matches("Bat|(Blessed|Stalwart|Venerable|Exalted|Empyrean) .*")) return 60;
+        return 10;
+    }
+
     record Trade(Recipes.Part cost, int count) { }
 
     record Kat(long coins, long seconds, String from, List<Recipes.Part> items) { }
 
     record Person(String name, String area, int x, int y, int z) { }
+
+    /** What {@code mob}'s RNG meter asks for before it hands the drop over. */
+    record Meter(String mob, long needs) { }
 
     record Loot(String id, int count, String chance) { }
 
@@ -57,6 +85,7 @@ final class Sources {
     private static final Map<String, List<Shop>> SHOPS = new HashMap<>();
     private static final Map<String, List<Drop>> DROPS = new HashMap<>();
     private static final Map<String, List<Trade>> TRADES = new HashMap<>();
+    private static final Map<String, List<Meter>> METERS = new HashMap<>();
     private static final Map<String, Kat> KAT = new HashMap<>();
     private static final Map<String, String> WIKI = new HashMap<>(), BAZAAR = new HashMap<>();
     private static final Set<String> SOUL = new HashSet<>(), PETS = new HashSet<>();
@@ -71,6 +100,13 @@ final class Sources {
         FOUND.put("GLACIAL_FRAGMENT", treasure + ", 6.52% each, so about 15 treasures for one. Only while the Workshop is open.");
         FOUND.put("GLACIAL_TALISMAN", treasure + ", 0.36% each. Only while the Workshop is open.");
         FOUND.put("ICE", "Mine ice, such as in Jerry's Workshop, or use an Ice Minion.");
+        FOUND.put("REFINED_MINERAL", "Mine ores on a public island during a Mining Fiesta. A better pickaxe finds more.");
+        FOUND.put("VISITORS_GRATITUDE", "Charm a Garden visitor with a Full Carrot-Colored Vinyl Set, and they bring one on their next visit.");
+        FOUND.put("LUSH_BERBERIS", "Put a Berberis Fuel Injector in a farming minion.");
+        FOUND.put("KUUDRA_TENTACLE", "Open Kuudra's Paid Chest, about 9% to 18% each.");
+        FOUND.put("RITUAL_RESIDUE", "Sacrifice Dragon Armor or an Aspect of the Dragons at the Draconic Altar in The End, about 11% each.");
+        FOUND.put("CANE_KNOT", "Farm sugar cane during the Harvest Feast, about 1 in 18,000 crops.");
+        FOUND.put("STOCK_OF_STONKS", "Bid in the Stonks Auction in the Hub.");
         FOUND.put("GRIFFIN_FEATHER", "Dig up Griffin Burrows while Diana is mayor.");
         FOUND.put("HARD_STONE", "Mine Hard Stone in the Crystal Hollows.");
         FOUND.put("TITANIUM_ORE", "Mine Titanium in the Dwarven Mines.");
@@ -132,6 +168,7 @@ final class Sources {
                 mob.loot.add(new Loot(id, d.count(), d.chance()));
             });
             each(root, "trades", (id, a) -> TRADES.computeIfAbsent(id, k -> new ArrayList<>()).add(new Trade(part(a.get(0).getAsString()), a.get(1).getAsInt())));
+            each(root, "rng", (id, a) -> METERS.computeIfAbsent(id, k -> new ArrayList<>()).add(new Meter(a.get(0).getAsString(), a.get(1).getAsLong())));
             for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("kat").entrySet()) {
                 JsonArray a = e.getValue().getAsJsonArray();
                 KAT.put(e.getKey(), new Kat(a.get(0).getAsLong(), a.get(1).getAsLong(), a.get(2).getAsString(), parts(a.get(3).getAsJsonArray())));
@@ -165,12 +202,14 @@ final class Sources {
 
     static List<Shop> shops(String id) { return SHOPS.getOrDefault(id, List.of()); }
 
-    /** The likeliest first. */
+    /** The quickest to get it from first. */
     static List<Drop> drops(String id) {
-        return DROPS.getOrDefault(id, List.of()).stream().sorted((a, b) -> Double.compare(b.odds() * b.count(), a.odds() * a.count())).toList();
+        return DROPS.getOrDefault(id, List.of()).stream().sorted((a, b) -> Double.compare(b.odds() * b.count() / b.seconds(), a.odds() * a.count() / a.seconds())).toList();
     }
 
     static List<Trade> trades(String id) { return TRADES.getOrDefault(id, List.of()); }
+
+    static List<Meter> meters(String id) { return METERS.getOrDefault(id, List.of()); }
 
     static Kat kat(String id) { return KAT.get(id); }
 

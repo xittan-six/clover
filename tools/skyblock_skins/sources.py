@@ -88,7 +88,15 @@ def main(snapshot):
                         drops[id].append(entry)
     dump = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    parts = dict(items=named, shops=shops, drops=drops, trades=trades, kat=kat, people=people, wiki=wiki, bazaar=bazaar)
+    # What the RNG meter asks for before it hands the drop over: Slayer XP, or Dungeon Score.
+    bosses = dict(zip("1234567", ("Bonzo", "Scarf", "The Professor", "Thorn", "Livid", "Sadan", "Necron")))
+    score = json.loads(Path(snapshot, "constants/rngscore.json").read_text("utf8"))
+    rng = {}
+    for boss, table in score["slayer"].items():
+        for i, n in table.items(): rng.setdefault(i, []).append([boss, n])
+    for floor, table in score["catacombs"].items():
+        for i, n in table.items(): rng.setdefault(i, []).append([bosses[floor[1]] + (" (Master Mode)" if floor[0] == "M" else ""), n])
+    parts = dict(items=named, shops=shops, drops=drops, trades=trades, kat=kat, people=people, wiki=wiki, bazaar=bazaar, rng=rng)
     OUT.write_text('{\n"_source":"NotEnoughUpdates/NotEnoughUpdates-REPO, made by tools/skyblock_skins/sources.py",\n'
                    '"_license":"MIT License, Copyright (c) NotEnoughUpdates contributors",\n"soul":' + dump(soul) + ',\n"pets":' + dump(pets) + ",\n"
                    + ",\n".join(f'"{k}":{{\n' + ",\n".join(dump(a) + ":" + dump(b) for a, b in v.items()) + "\n}" for k, v in parts.items()) + "\n}\n", "utf8")

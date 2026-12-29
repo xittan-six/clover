@@ -16,6 +16,9 @@ public interface Facts {
     /** The cheapest Buy It Now auction: coins, 0 for none, or -1 while it is being looked up or can't be. */
     double auction(String id);
 
+    /** Whether every auction price is already known, so asking for one looks nothing up. */
+    default boolean listed() { return false; }
+
     /** What an NPC pays for one, or 0. */
     double npc(String id);
 

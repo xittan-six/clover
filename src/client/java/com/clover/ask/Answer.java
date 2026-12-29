@@ -8,10 +8,10 @@ public final class Answer {
 
     public enum Tone { PLAIN, GOOD, BAD, DIM }
 
-    /** Something to press. {@code value} is another question, an item's id, a command or a web address. */
+    /** Something to press. {@code value} is another question, an item's id, a command or a web address. GUIDE is the Talisman Guide, at one of them or at the top. */
     public record Act(String label, Kind kind, String value) { }
 
-    public enum Kind { ASK, RECIPE, COMMAND, LINK }
+    public enum Kind { ASK, RECIPE, COMMAND, LINK, GUIDE }
 
     /** One line, with an item's picture if {@code icon} is its id. */
     public record Row(String icon, String text, String value, String sub, Tone tone, Act click) {
