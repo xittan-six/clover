@@ -60,7 +60,10 @@ import java.util.UUID;
  */
 final class RuneWorld {
 
-    static boolean show = true, sounds = true, firstPerson = true;
+    static boolean show = true, sounds = true;
+    static final String NONE = "Off", HELD = "Weapons and tools", ALL = "All";
+    /** Which of your own runes play while you look through your own eyes. */
+    static String firstPerson = NONE;
     /** Whether shapes and items are made of the game's own dust and crumbs rather than Clover's dots and pictures. */
     static boolean plain;
     static double amount = 100;
@@ -76,7 +79,7 @@ final class RuneWorld {
     record On(Runes.Rune rune, int level) {
     }
 
-    private record Flight(On on, int since, Vec3 at) {
+    private record Flight(On on, boolean mine, int since, Vec3 at) {
     }
 
     private record Hit(On on, long at, double x, double y, double z, double width, double height) {
@@ -86,6 +89,8 @@ final class RuneWorld {
         final On on;
         final double x, y, z, width, height;
         int age;
+        /** Played on purpose from the customizer. */
+        boolean shown;
 
         Burst(On on, double x, double y, double z, double width, double height) {
             this.on = on;
@@ -143,6 +148,11 @@ final class RuneWorld {
         return show && Customize.on();
     }
 
+    /** Whether your own rune stays away because you are in first person. */
+    private static boolean hidden(Runes.Fit fit) {
+        return !firstPerson.equals(ALL) && Minecraft.getInstance().options.getCameraType().isFirstPerson() && (fit.worn() || firstPerson.equals(NONE));
+    }
+
     private static void tick(Minecraft mc) {
         if (mc.level != in) {
             in = mc.level;
@@ -167,6 +177,10 @@ final class RuneWorld {
         LocalPlayer me = mc.player;
         for (Iterator<Burst> i = BURSTS.iterator(); i.hasNext(); ) {
             Burst b = i.next();
+            if (!b.shown && hidden(b.on.rune().fit())) {
+                i.remove();
+                continue;
+            }
             if (!RuneFx.kill(b.on.rune(), b.age++, b.x, b.y, b.z, b.width, b.height, me.getX(), me.getY(), me.getZ(), new World(b.on.level()))) i.remove();
         }
     }
@@ -177,7 +191,7 @@ final class RuneWorld {
         boolean mine = p == mc.player;
         if (!mine && (SharedLooks.isEmpty() || p.distanceToSqr(mc.player) > FAR * FAR)) return;
         if (p.isInvisible() || p.isSpectator()) return;
-        if (mine && !firstPerson && mc.options.getCameraType().isFirstPerson()) return;
+        if (mine && hidden(Runes.Fit.CHEST)) return;
         On head = rune(p, p.getItemBySlot(EquipmentSlot.HEAD), Runes.Fit.HELMET);
         On chest = rune(p, p.getItemBySlot(EquipmentSlot.CHEST), Runes.Fit.CHEST);
         On feet = rune(p, p.getItemBySlot(EquipmentSlot.FEET), Runes.Fit.BOOTS);
@@ -216,14 +230,14 @@ final class RuneWorld {
             Flight f = ARROWS.get(id);
             if (f == null) {
                 Player from = shooter(mc, arrow);
-                ARROWS.put(id, new Flight(from == null ? null : rune(from, from.getMainHandItem(), Runes.Fit.BOW), 0, arrow.position()));
+                ARROWS.put(id, new Flight(from == null ? null : rune(from, from.getMainHandItem(), Runes.Fit.BOW), from == mc.player, 0, arrow.position()));
                 continue;
             }
             if (f.on() == null) continue;
             Vec3 now = arrow.position();
-            if (now.distanceTo(f.at()) < 20)
+            if (now.distanceTo(f.at()) < 20 && !(f.mine() && hidden(Runes.Fit.BOW)))
                 RuneFx.arrow(f.on().rune(), f.since(), f.at().x, f.at().y, f.at().z, now.x, now.y, now.z, new World(f.on().level()));
-            ARROWS.put(id, new Flight(f.on(), f.since() + 1, now));
+            ARROWS.put(id, new Flight(f.on(), f.mine(), f.since() + 1, now));
         }
         ARROWS.keySet().retainAll(alive);
     }
@@ -286,7 +300,7 @@ final class RuneWorld {
 
     /** A room cleared at once would bury the screen, so only so many play together. */
     private static void burst(Burst b) {
-        if (BURSTS.size() < 12) BURSTS.add(b);
+        if (BURSTS.size() < 12 && (b.shown || !hidden(b.on.rune().fit()))) BURSTS.add(b);
     }
 
     // ── blocks ───────────────────────────────────────────────────────────────
@@ -318,7 +332,7 @@ final class RuneWorld {
     private static void broke(BlockPos pos, BlockState state) {
         On axe = held(Runes.Fit.AXE), hoe = held(Runes.Fit.HOE);
         On on = axe != null && wood(state) ? axe : hoe != null && crop(state) ? hoe : null;
-        if (on == null || BROKEN.put(pos.immutable(), tick) != null) return;
+        if (on == null || BROKEN.put(pos.immutable(), tick) != null || hidden(on.rune().fit())) return;
         RuneFx.block(on.rune(), pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5, new World(on.level()));
     }
 
@@ -375,7 +389,11 @@ final class RuneWorld {
         Vec3 ahead = me.position().add(look.scale(3));
         switch (demo.rune().fit()) {
             case WEAPON -> {
-                if (at % 40 == 0) burst(new Burst(demo, ahead.x, ahead.y, ahead.z, .6, 1.8));
+                if (at % 40 == 0) {
+                    Burst b = new Burst(demo, ahead.x, ahead.y, ahead.z, .6, 1.8);
+                    b.shown = true;
+                    burst(b);
+                }
             }
             case BOW -> {
                 if (at % 40 == 0) {

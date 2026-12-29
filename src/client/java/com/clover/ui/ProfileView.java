@@ -28,6 +28,9 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.20.6", "Runes in first person", List.of(
+                    "Your own runes no longer play in first person, only in third person",
+                    "Own runes in first person, in the Customizer settings, brings them back")),
             new Release("v0.20.5", "Equipment in the Armor Display", List.of(
                     "Your necklace, cloak, belt and gloves show with your armor",
                     "Open Stats & Equipment once and Clover remembers them for that profile")),

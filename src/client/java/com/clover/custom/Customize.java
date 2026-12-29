@@ -199,8 +199,8 @@ public final class Customize {
         out.add(new Setting.Slider("Rune amount", "How many particles runes make.", 25, 150, 5, () -> RuneWorld.amount, v -> RuneWorld.amount = v, "%"));
         out.add(new Setting.Toggle("Rune sounds", "The notes, barks and meows some weapon runes make.",
                 () -> RuneWorld.sounds, v -> RuneWorld.sounds = v));
-        out.add(new Setting.Toggle("Your runes in first person", "Off hides the runes on your own armor until you go to third person.",
-                () -> RuneWorld.firstPerson, v -> RuneWorld.firstPerson = v));
+        out.add(new Setting.Choice("Own runes in first person", "Which of your own runes play in first person. Off keeps them for third person.",
+                List.of(RuneWorld.NONE, RuneWorld.HELD, RuneWorld.ALL), () -> RuneWorld.firstPerson, v -> RuneWorld.firstPerson = v));
         out.add(new Setting.Note("Sharing", Share::status));
         return out;
     }
