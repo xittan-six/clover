@@ -90,6 +90,12 @@ final class Names {
         return items;
     }
 
+    /** A pet's rarity, from the number its id ends with. */
+    static String rarity(String id) {
+        int n = id.charAt(id.length() - 1) - '0';
+        return n >= 0 && n < RARITIES.size() ? RARITIES.get(n) : "special";
+    }
+
     static boolean pet(String id) { return Sources.pet(id); }
 
     /** The same words with nicknames written out. */

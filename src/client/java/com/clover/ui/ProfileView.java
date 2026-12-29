@@ -28,6 +28,9 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.20.4", "Ask Clover knows your profile", List.of(
+                    "Ironman, Stranded and Bingo profiles get answers without the Bazaar and Auction House",
+                    "They list everything left to gather and where it comes from")),
             new Release("v0.20.3", "Page names and Minecraft particles", List.of(
                     "Rename ender chest pages and backpacks in the Storage Screen: click the pencil by a page's name",
                     "A button on the Runes tab makes every rune out of Minecraft's own particles")),

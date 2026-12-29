@@ -1,5 +1,6 @@
 package com.clover.ask;
 
+import com.clover.SkyBlock.Mode;
 import com.clover.ask.Answer.Act;
 import com.clover.ask.Answer.Kind;
 import com.clover.ask.Answer.Row;
@@ -10,10 +11,12 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -29,6 +32,10 @@ public final class Ask {
     private static final Pattern SPEED = Pattern.compile(NUM + "\\s*(?:bps\\b|(?:blocks?|crops?|breaks?)\\s*(?:/|per|a|every)\\s*s(?:ec(?:ond)?)?\\b)");
     private static final Pattern TIME = Pattern.compile("(?:(\\d+(?:\\.\\d+)?)|\\b(?:an|a|per|half an))\\s*(minutes?|mins?|hours?|hrs?|h|days?)\\b");
     private static final Pattern NUMBER = Pattern.compile(NUM);
+    /** "On ironman", "im on an ironman profile", "in bingo mode". Items are called Bingo and Stranded too, so those need the word profile. */
+    private static final String ON = "(?:\\b(?:if|since|because|when|but)\\s+)?(?:\\b(?:i'?m|i am|playing|play)\\s+)?(?:\\b(?:on|as|for|in|with|using)\\s+)?(?:\\b(?:an?|my|the)\\s+)?",
+            KIND = "\\s+(?:profile|mode|gamemode|account|player)s?\\b";
+    private static final Pattern MODE = Pattern.compile(ON + "\\b(?:((?:not|non)[ -]?(?:an? )?iron ?man)|(iron ?man)|(normal|classic|regular|stranded|bingo)(?=" + KIND + "))\\b(?:" + KIND + ")?");
     private static final String[] PIECES = {"Helmet", "Chestplate", "Leggings", "Boots"};
     /** Good enough to answer about, rather than offer. */
     private static final double SURE = .74;
@@ -37,19 +44,51 @@ public final class Ask {
     private final String asked, low;
     private final List<String> words;
 
-    private Ask(String question, Facts facts) {
-        this.facts = facts;
-        asked = question.trim();
+    /** The kind of profile the question names, when that isn't the one being played. */
+    private final Mode other;
+
+    private Ask(String question, Facts now) {
+        Matcher m = MODE.matcher(question.toLowerCase(Locale.ROOT).replace('’', '\''));
+        Mode named = null;
+        if (m.find()) {
+            named = m.group(2) != null ? Mode.IRONMAN : m.group(1) != null ? Mode.NORMAL
+                    : m.group(3).equals("stranded") ? Mode.STRANDED : m.group(3).equals("bingo") ? Mode.BINGO : Mode.NORMAL;
+            question = question.substring(0, m.start()) + " " + question.substring(m.end());
+        }
+        other = named == now.mode() ? null : named;
+        facts = other == null ? now : new Facts.As(now, other);
+        asked = question.trim().replaceAll("\\s+", " ");
         low = asked.toLowerCase(Locale.ROOT).replace('’', '\'');
         words = Names.words(asked);
     }
 
     public static Answer answer(String question, Facts facts) {
         Sources.load();
-        Answer a = new Ask(question, facts).work();
+        Ask ask = new Ask(question, facts);
+        Answer a = ask.work();
+        ask.carry(a);
         a.waiting = facts.waiting() && a.waiting;
         return a;
     }
+
+    private static String on(Mode m) { return m == Mode.IRONMAN ? " on ironman" : " on a " + m.label.toLowerCase(Locale.ROOT) + " profile"; }
+
+    /** What an answer leads to is about the same kind of profile, and one button asks about the other kind. */
+    private void carry(Answer a) {
+        if (other != null) {
+            a.acts.replaceAll(this::carry);
+            for (Answer.Section s : a.sections) s.rows().replaceAll(r -> r.click() == null ? r : r.click(carry(r.click())));
+        }
+        if (a.depends) {
+            Mode to = facts.alone() ? Mode.NORMAL : Mode.IRONMAN;
+            a.acts.add(new Act("On " + (to == Mode.NORMAL ? "a normal profile" : "Ironman"), Kind.ASK, asked.replaceAll("[?!.\\s]+$", "") + on(to)));
+        }
+    }
+
+    private Act carry(Act act) { return act.kind() == Kind.ASK ? new Act(act.label(), act.kind(), act.value() + on(other)) : act; }
+
+    /** Whose answer it is, for the small print. */
+    private String whose() { return (other == null ? "your " : facts.mode() == Mode.IRONMAN ? "an " : "a ") + facts.mode().label + " profile"; }
 
     private boolean says(String... any) {
         for (String s : any) if ((" " + String.join(" ", words) + " ").contains(" " + s + " ")) return true;
@@ -212,7 +251,7 @@ public final class Ask {
             } else {
                 a.says.add("You'd farm about " + full(crops) + " " + plural(c) + " in " + time(hours) + " " + told(f, c) + ", going nonstop.");
                 if (each > 0) a.says.add("That's about " + coins(crops * (each + seedCoins)) + " coins" + (hours == 1 ? " an hour" : "") + ", " + sold(sales.getFirst()) + ".");
-                else if (!facts.waiting()) a.says.add("Clover couldn't look up what they sell for" + (facts.trouble().isEmpty() ? "." : ": " + facts.trouble() + "."));
+                else if (!facts.waiting()) a.says.add("Clover couldn't look up what they sell for" + (facts.alone() || facts.trouble().isEmpty() ? "." : ": " + facts.trouble() + "."));
             }
             double shown = goal > 0 ? goal : crops;
             List<Row> gain = a.section("What you'd gain");
@@ -230,7 +269,8 @@ public final class Ask {
         a.notes.add("Nonstop means " + trim(speed) + " blocks a second" + (speed == Farming.FASTEST ? ", the most the game allows. Turning and lag make it a little less" : "")
                 + ". Pests, rare drops, pets and contests aren't counted.");
         if (!facts.alone() && !sales.isEmpty()) a.notes.add("Bazaar prices are from the last few minutes, with the 1.25% tax taken off.");
-        if (facts.alone()) a.notes.add("Your profile can't use the Bazaar, so only NPC prices are shown.");
+        if (facts.alone()) a.notes.add("This is for " + whose() + ", which can't sell on the Bazaar, so only NPC prices are shown.");
+        a.depends = true;
         a.acts.add(new Act("Best crop for money", Kind.ASK, "best crop to farm for money"));
         if (goal == 0) a.acts.add(new Act("How long for 1m?", Kind.ASK, "how long to farm 1m " + plural(c)));
         return a;
@@ -251,6 +291,7 @@ public final class Ask {
 
     private Answer crops() {
         Answer a = new Answer("The best crops for money", "ENCHANTED_GOLDEN_CARROT");
+        a.depends = true;
         a.waiting = true;
         double speed = speed();
         record Line(Farming.Crop crop, double coins, double amount, Farming.Sale sale) { }
@@ -270,7 +311,7 @@ public final class Ask {
             lines.add(new Line(c, coins, crops, sales.getFirst()));
         }
         if (lines.isEmpty()) {
-            a.says.add(facts.waiting() ? "Looking up today's prices…" : "Clover couldn't look up today's prices" + (facts.trouble().isEmpty() ? "." : ": " + facts.trouble() + "."));
+            a.says.add(facts.waiting() ? "Looking up today's prices…" : "Clover couldn't look up today's prices" + (facts.alone() || facts.trouble().isEmpty() ? "." : ": " + facts.trouble() + "."));
             return a;
         }
         lines.sort((x, y) -> Double.compare(y.coins(), x.coins()));
@@ -281,6 +322,7 @@ public final class Ask {
         List<Row> rows = a.section("Coins in an hour, nonstop");
         for (Line l : lines) rows.add(Row.of(l.crop().id(), l.crop().name(), coins(l.coins()), full(l.amount()) + " crops, sold as " + Recipes.known(l.sale().form()).plain())
                 .tone(l == lines.getFirst() ? Tone.GOOD : Tone.PLAIN).click(new Act("", Kind.ASK, "money farming " + l.crop().name() + " for an hour" + (typed == null ? "" : " with " + full(typed) + " fortune"))));
+        if (facts.alone()) a.notes.add("This is for " + whose() + ", which can't sell on the Bazaar, so it goes by what NPCs pay.");
         a.notes.add("At " + trim(speed) + " blocks a second. Pests, rare drops and contests aren't counted. Bonuses for a single crop count only for those Clover has seen you hold the tool for.");
         return a;
     }
@@ -294,7 +336,7 @@ public final class Ask {
     private final Map<String, Cost> costs = new HashMap<>();
     private final Map<String, Double> auctions = new HashMap<>();
     private boolean usedAuctions;
-    private static final int MOST_AUCTIONS = 20;
+    private static final int MOST_AUCTIONS = 20, NPC_DAILY = 640;
 
     private double auction(String id) {
         if (facts.alone() || Sources.soulbound(id) || id.equals(Recipes.COINS)) return 0;
@@ -307,10 +349,18 @@ public final class Ask {
         return d;
     }
 
+    /** What the Bazaar asks, or null where this profile can't use it. Booster Cookies are the one thing it sells to Ironman. */
+    private Facts.Bazaar bazaar(String id) {
+        return cut(id) ? null : facts.bazaar(id);
+    }
+
+    private boolean cut(String id) { return facts.alone() && !(facts.mode() == Mode.IRONMAN && id.equals("BOOSTER_COOKIE")); }
+
+    private boolean traded(String id) { return facts.mode() == Mode.STRANDED && !Sources.trades(id).isEmpty(); }
+
     /** Buying one from other players, or null. */
     private Cost market(String id) {
-        if (facts.alone()) return null;
-        Facts.Bazaar b = facts.bazaar(id);
+        Facts.Bazaar b = bazaar(id);
         if (b != null) return b.buy() > 0 ? new Cost(b.buy(), How.BAZAAR, "Bazaar") : null;
         double bin = auction(id);
         return bin > 0 ? new Cost(bin, How.AUCTION, "Auction House") : null;
@@ -369,21 +419,160 @@ public final class Ask {
 
     private String alone(String id, long many) {
         if (id.equals(Recipes.COINS)) return "Coins from your purse";
+        if (traded(id)) return "Trade a Villager " + part(Sources.trades(id).getFirst().cost());
         Cost shop = shop(id);
         if (shop != null) return "Buy it from " + shop.where() + " for " + coins(shop.coins());
         String found = Sources.found(id);
         if (found != null) return found;
-        List<Sources.Drop> drops = Sources.drops(id);
-        if (!drops.isEmpty()) {
-            Sources.Drop d = drops.getFirst();
-            double kills = d.odds() <= 0 ? 0 : Math.ceil(many / (d.odds() * d.count()));
-            return "Dropped by " + drop(d) + (kills > 1 ? ", about " + full(kills) + " kills" : "");
-        }
+        if (facts.alone() && packs(id) != null) return "Craft it";
+        if (!Sources.drops(id).isEmpty()) return dropped(id, many);
         if (!Recipes.of(id).isEmpty()) return Recipes.of(id).getFirst().forge() ? "Forge it" : "Craft it";
         if (!Sources.shops(id).isEmpty()) return "Sold by " + Sources.shops(id).getFirst().who();
-        if (!Sources.trades(id).isEmpty()) return "Trade for it";
         if (Sources.kat(id) != null) return "Upgrade a pet at Kat";
         return "";
+    }
+
+    // ── gathering it all yourself ────────────────────────────────────────────
+
+    /** Whether this only takes something apart that is made of the same thing, like a block back into ingots. */
+    private static boolean unpacks(Recipes.Recipe r) {
+        Map<String, Long> m = r.materials(1);
+        return m.size() == 1 && Recipes.of(m.keySet().iterator().next()).stream().anyMatch(back -> back.materials(1).keySet().equals(Set.of(r.result())));
+    }
+
+    /** The recipe that makes an enchanted form out of a pile of the plain one, or null. A few mobs drop those too, but nobody gets a stack that way. */
+    private static Recipes.Recipe packs(String id) {
+        if (!Recipes.known(id).plain().startsWith("Enchanted ")) return null;
+        Recipes.Recipe best = null;
+        for (Recipes.Recipe r : Recipes.of(id)) {
+            Map<String, Long> m = r.materials(1);
+            if (unpacks(r) || m.size() != 1 || m.values().iterator().next() < 9L * r.count()) continue;
+            String from = m.keySet().iterator().next();
+            // Of two ways, the one from what is mined, farmed or made by a minion: ice rather than packed ice.
+            if (Sources.found(from) != null || minion(from) != null) return r;
+            if (best == null) best = r;
+        }
+        return best;
+    }
+
+    /** What one is made of, when that is short enough to say. */
+    private static String madeOf(String id) {
+        Recipes.Recipe r = packs(id);
+        if (r == null && !Recipes.of(id).isEmpty()) r = Recipes.of(id).getFirst();
+        if (r == null || r.materials(1).size() > 2) return "Click to see how to make it";
+        List<String> parts = new ArrayList<>();
+        r.materials(1).forEach((part, n) -> parts.add(full(n) + " " + Recipes.known(part).plain()));
+        return (r.forge() ? "Forge " : "Craft ") + (r.count() > 1 ? r.count() : "each") + " from " + String.join(" and ", parts);
+    }
+
+    /**
+     * Follows a recipe down to what has to be mined, farmed, killed for or bought from an NPC, using up what
+     * is already there on the way. {@code stock} is what is left of that.
+     */
+    private void gather(String id, long many, Map<String, Long> into, Map<String, Long> stock, Set<String> path) {
+        long got = Math.min(many, stock.computeIfAbsent(id, facts::have));
+        // What was asked for is wanted new.
+        if (!path.isEmpty()) {
+            stock.merge(id, -got, Long::sum);
+            many -= got;
+        }
+        if (many <= 0) return;
+        Recipes.Recipe how = null;
+        boolean plain = !path.isEmpty() && (id.equals(Recipes.COINS) || Sources.found(id) != null || shop(id) != null
+                || packs(id) == null && !Sources.drops(id).isEmpty() && Sources.drops(id).getFirst().odds() >= .5);
+        if (!plain && path.size() < 12) how = packs(id);
+        if (how != null && path.containsAll(how.materials(1).keySet())) how = null;
+        if (!plain && how == null && path.size() < 12) for (Recipes.Recipe r : Recipes.of(id))
+            if (!unpacks(r) && r.materials(1).keySet().stream().noneMatch(p -> p.equals(id) || path.contains(p))) { how = r; break; }
+        if (how == null) {
+            into.merge(id, many, Long::sum);
+            return;
+        }
+        long times = Math.ceilDiv(many, how.count());
+        path.add(id);
+        for (Map.Entry<String, Long> m : how.materials(1).entrySet()) gather(m.getKey(), m.getValue() * times, into, stock, path);
+        path.remove(id);
+    }
+
+    /** Each thing a minion makes, by the first one's recipe, which takes a pile of it. */
+    private static Map<String, String> minions;
+
+    private static synchronized String minion(String id) {
+        if (minions == null) {
+            Map<String, String> all = new HashMap<>();
+            for (Recipes.Entry e : Recipes.craftable()) if (e.id().endsWith("_GENERATOR_1")) for (Recipes.Recipe r : Recipes.of(e.id()))
+                r.materials(1).forEach((part, n) -> { if (n >= 64) all.putIfAbsent(part, e.plain().replaceAll(" [IVX]+$", "")); });
+            minions = all;
+        }
+        return minions.get(id);
+    }
+
+    private Map<String, Long> gathered(List<String> ids) {
+        Map<String, Long> all = new LinkedHashMap<>(), stock = new HashMap<>();
+        for (String id : ids) gather(id, 1, all, stock, new HashSet<>());
+        ids.forEach(all::remove);
+        return all;
+    }
+
+    /** Whether coins alone make it soon: with other players selling, or when a day's worth from NPCs is enough. */
+    private boolean buyable(String id) {
+        return !facts.alone() || gathered(List.of(id)).entrySet().stream().allMatch(m -> m.getKey().equals(Recipes.COINS) || shop(m.getKey()) != null && m.getValue() <= NPC_DAILY);
+    }
+
+    /** A rough length for getting this much of it, to put the long jobs first: ten seconds a kill, and five things gathered a second. */
+    private double work(String id, long many) {
+        double kills = killsFor(id, many);
+        return kills > 0 ? kills * 10 : shop(id) != null && many <= NPC_DAILY ? 0 : many / 5.0;
+    }
+
+    /** Lists all there is to gather for these, and says which part of it is the biggest job. */
+    private void gathering(Answer a, List<String> ids, Set<String> listed) {
+        Map<String, Long> all = gathered(ids);
+        Long coins = all.remove(Recipes.COINS);
+        if (all.isEmpty()) return;
+        List<Map.Entry<String, Long>> most = new ArrayList<>(all.entrySet());
+        most.sort((x, y) -> Double.compare(work(y.getKey(), y.getValue()), work(x.getKey(), x.getValue())));
+        Map.Entry<String, Long> top = most.getFirst();
+        String name = Recipes.known(top.getKey()).plain(), how = yourself(top.getKey(), top.getValue());
+        if (work(top.getKey(), top.getValue()) > 200)
+            a.says.add("The longest part is likely " + (top.getValue() > 1 ? full(top.getValue()) + " " : "") + name + (how.isEmpty() ? "." : ". " + end(how)));
+        if (listed.containsAll(all.keySet())) return;
+        List<Row> rows = a.section("Everything left to gather");
+        for (Map.Entry<String, Long> m : most.subList(0, Math.min(16, most.size()))) {
+            String id = m.getKey();
+            rows.add(Row.of(id, Recipes.known(id).plain(), full(m.getValue()), yourself(id, m.getValue())).click(new Act("", Kind.ASK, "how to get " + ask(id))));
+        }
+        if (most.size() > 16) a.notes.add("The " + (most.size() - 16) + " smallest parts aren't listed.");
+        if (coins != null) rows.add(Row.of(Recipes.COINS, "Coins", coins(coins), "For the recipes themselves"));
+        a.notes.add("What you carry and what Clover has seen in your sacks is already taken off.");
+    }
+
+    /** How to come by a pile of something, minions included. */
+    private String yourself(String id, long many) {
+        String minion = minion(id), found = Sources.found(id), how = "";
+        Cost shop = traded(id) ? null : shop(id);
+        // NPCs sell only so many of a thing a day, so a big pile has to come from somewhere else if it can.
+        boolean soon = many <= NPC_DAILY * 7, only = found == null && minion == null && Sources.drops(id).isEmpty();
+        if (shop != null && (soon || only)) {
+            String buy = "uy from " + shop.where() + ", " + coins(shop.coins() * many) + " coins in all" + (many <= NPC_DAILY ? "" : ", some each day");
+            how = many <= NPC_DAILY || found == null ? "B" + buy : end(found) + " Or b" + buy;
+        } else if (shop == null) how = alone(id, many);
+        else if (found != null) how = found;
+        else if (!Sources.drops(id).isEmpty()) how = dropped(id, many);
+        return minion == null || how.contains("Minion") || many < 64 ? how : how.isEmpty() ? minion + "s make it" : end(how) + " " + minion + "s make it too";
+    }
+
+    /** The kills it takes on average, or 0 when it is got another way. */
+    private double killsFor(String id, long many) {
+        if (shop(id) != null && many <= NPC_DAILY * 7 || Sources.found(id) != null || Sources.drops(id).isEmpty()) return 0;
+        Sources.Drop d = Sources.drops(id).getFirst();
+        return d.odds() <= 0 ? 0 : Math.ceil(many / (d.odds() * d.count()));
+    }
+
+    private static String dropped(String id, long many) {
+        Sources.Drop d = Sources.drops(id).getFirst();
+        double kills = d.odds() <= 0 ? 0 : Math.ceil(many / (d.odds() * d.count()));
+        return "Dropped by " + drop(d) + (kills > 1 ? ", about " + full(kills) + " kills" : "");
     }
 
     private static String drop(Sources.Drop d) {
@@ -405,8 +594,9 @@ public final class Ask {
 
     private Answer get(Recipes.Entry e) {
         String id = e.id(), name = e.plain() + (Names.pet(id) ? " pet" : "");
-        Answer a = new Answer("How to get " + name + (Names.pet(id) ? " (" + Names.RARITIES.get(id.charAt(id.length() - 1) - '0') + ")" : ""), id);
-        a.waiting = true;
+        Answer a = new Answer("How to get " + name + (Names.pet(id) ? " (" + Names.rarity(id) + ")" : ""), id);
+        a.depends = true;
+        a.waiting = !facts.alone() || bazaar(id) != null;
         Cost buy = market(id);
         Recipes.Recipe recipe = null;
         Double making = null;
@@ -417,7 +607,7 @@ public final class Ask {
         // The rest is what to work on, so it counts what is already there.
         Double rest = recipe == null ? null : rest(recipe);
         double each = recipe == null || making == null ? 0 : making / recipe.count();
-        Cost shop = shop(id);
+        Cost shop = traded(id) ? null : shop(id);
         List<Sources.Drop> drops = Sources.drops(id);
         long have = facts.have(id);
         if (have > 0) a.says.add("You already have " + full(have) + ".");
@@ -436,18 +626,25 @@ public final class Ask {
             else if (recipe != null) a.says.add("You can also " + verb(recipe) + " it, but some of the parts can't be bought." + needs);
         } else {
             boolean looking = facts.waiting() && !facts.alone();
-            if (Sources.soulbound(id)) a.says.add("It's soulbound, so it can't be bought from other players.");
+            boolean trade = traded(id);
+            if (trade) a.says.add("Fastest: trade a Villager on your island " + part(Sources.trades(id).getFirst().cost()) + " for it.");
+            else if (facts.alone()) { }
+            else if (Sources.soulbound(id)) a.says.add("It's soulbound, so it can't be bought from other players.");
             else if (looking) a.says.add("Looking up what it sells for…");
-            else if (!facts.trouble().isEmpty() && !facts.alone()) a.says.add("Clover couldn't look up prices: " + facts.trouble() + ".");
-            else if (!facts.alone() && auction(id) == 0 && Sources.anywhere(id) && facts.bazaar(id) == null) a.says.add("Nobody is selling one right now.");
-            else if (!facts.alone() && auction(id) < 0 && !looking) a.says.add("Clover couldn't look up auctions for it just now.");
+            else if (!facts.trouble().isEmpty()) a.says.add("Clover couldn't look up prices: " + facts.trouble() + ".");
+            else if (auction(id) == 0 && Sources.anywhere(id) && facts.bazaar(id) == null) a.says.add("Nobody is selling one right now.");
+            else if (auction(id) < 0) a.says.add("Clover couldn't look up auctions for it just now.");
+            String first = trade ? "You can also " : "Fastest: ";
             if (recipe != null) {
-                if (making != null) a.says.add("Fastest: buy the parts for about " + coins(making) + " coins and " + verb(recipe) + " it." + needs);
-                else a.says.add((looking ? "To make one, get" : "Fastest: get") + " the parts below and " + verb(recipe) + " it." + needs);
-            } else if (!drops.isEmpty()) a.says.add("Fastest: kill " + killing(drops.getFirst()) + ".");
+                if (making != null && buyable(id)) a.says.add(first + "buy the parts for about " + coins(making) + " coins and " + verb(recipe) + " it." + needs);
+                else a.says.add((looking ? "To make one, get" : first + "get") + " the parts below and " + verb(recipe) + " it." + needs);
+                // Other profiles would only buy it, but here it can be the shorter way.
+                if (facts.alone() && !drops.isEmpty()) a.says.add("It can drop as well: kill " + killing(drops.getFirst()) + ".");
+            } else if (!drops.isEmpty()) a.says.add(first + "kill " + killing(drops.getFirst()) + ".");
             else if (Sources.found(id) != null) a.says.add(Sources.found(id));
+            else if (facts.alone() && !trade && !alone(id).isEmpty()) a.says.add(end(alone(id)));
         }
-        if (recipe != null && rest != null && rest > 0 && making != null && rest < making * .995) a.says.add("With what you already have, the parts left cost about " + coins(rest) + ".");
+        if (recipe != null && buyable(id) && rest != null && rest > 0 && making != null && rest < making * .995) a.says.add("With what you already have, the parts left cost about " + coins(rest) + ".");
         if (recipe != null && recipe.materials(1).entrySet().stream().allMatch(m -> facts.have(m.getKey()) >= m.getValue())) a.says.add("You have everything to " + verb(recipe) + " one now.");
         if (recipe == null && !drops.isEmpty() && (buy != null || shop != null)) a.says.add("To get it yourself, kill " + killing(drops.getFirst()) + ".");
 
@@ -459,13 +656,14 @@ public final class Ask {
                 long need = m.getValue(), got = facts.have(part);
                 yourself = alone(part, Math.max(1, need - got));
                 Cost c = cost(part, 1);
-                String with = part.equals(Recipes.COINS) ? "" : c == null ? "" : switch (c.how()) {
+                String with = part.equals(Recipes.COINS) || facts.alone() && c != null && c.how() == How.CRAFT ? "" : c == null ? "" : switch (c.how()) {
                     case BAZAAR -> coins(c.coins() * need) + " on the Bazaar";
                     case AUCTION -> coins(c.coins() * need) + " on the Auction House";
                     case SHOP -> coins(c.coins() * need) + " from " + c.where();
                     case CRAFT -> coins(c.coins() * need) + " if you make " + (need == 1 ? "it" : "them");
                 };
                 boolean twice = c != null && (c.how() == How.SHOP || yourself.matches("(Craft|Forge) it"));
+                if (facts.alone() && yourself.matches("(Craft|Forge) it")) yourself = madeOf(part);
                 String sub = with.isEmpty() ? yourself : twice || yourself.isEmpty() ? with : with + ". " + yourself;
                 if (c == null && got < need && !part.equals(Recipes.COINS)) slowest = part;
                 rows.add(new Row(part, Recipes.known(part).plain(), full(got) + "/" + full(need), sub, got >= need ? Tone.GOOD : Tone.PLAIN,
@@ -474,6 +672,7 @@ public final class Ask {
             if (slowest != null && !facts.waiting() && !facts.alone() && facts.trouble().isEmpty())
                 a.says.add("Start with " + Recipes.known(slowest).plain() + ", which can't be bought." + (alone(slowest).isEmpty() ? "" : alone(slowest).matches("(Craft|Forge) it") ? " Click it below to see how it's made." : " " + end(alone(slowest))));
         }
+        if (facts.alone() && recipe != null) gathering(a, List.of(id), recipe.materials(1).keySet());
         if (!drops.isEmpty()) {
             List<Row> rows = a.section("Who drops it");
             for (Sources.Drop d : drops.subList(0, Math.min(6, drops.size())))
@@ -487,13 +686,13 @@ public final class Ask {
                 rows.add(Row.of(null, s.who(), cost(s.cost()), join(s.area(), s.count() > 1 ? "for " + s.count() : "")).click(Sources.PEOPLE.containsKey(s.who()) ? new Act("", Kind.ASK, "where is " + s.who()) : null));
         }
         if (!Sources.trades(id).isEmpty()) {
-            List<Row> rows = a.section("Trades");
+            List<Row> rows = a.section(facts.mode() == Mode.STRANDED ? "Villagers trade it" : "Villagers trade it, on Stranded profiles");
             for (Sources.Trade t : Sources.trades(id)) rows.add(Row.of(t.cost().id(), "Give " + part(t.cost()), "", "for " + t.count()));
         }
         Sources.Kat kat = Sources.kat(id);
         if (kat != null) {
             List<Row> rows = a.section("Upgrade it at Kat, " + time(kat.seconds() / 3600.0));
-            rows.add(Row.of(kat.from(), "Start with the " + Names.RARITIES.get(kat.from().charAt(kat.from().length() - 1) - '0') + " one", "", "").click(new Act("", Kind.ASK, "how to get " + ask(kat.from()))));
+            rows.add(Row.of(kat.from(), "Start with the " + Names.rarity(kat.from()) + " one", "", "").click(new Act("", Kind.ASK, "how to get " + ask(kat.from()))));
             for (Recipes.Part p : kat.items()) rows.add(Row.of(p.id(), Recipes.known(p.id()).plain(), full(facts.have(p.id())) + "/" + full(p.amount()), ""));
             rows.add(Row.of(Recipes.COINS, "Coins", coins(kat.coins()), "Less for a pet with levels"));
         }
@@ -535,20 +734,21 @@ public final class Ask {
     /** What to call an item so that asking about it finds the same one. */
     private static String ask(String id) {
         String name = Recipes.known(id).plain();
-        return Names.pet(id) ? Names.RARITIES.get(id.charAt(id.length() - 1) - '0') + " " + name + " pet" : name;
+        return Names.pet(id) ? Names.rarity(id) + " " + name + " pet" : name;
     }
 
     /** The buttons and small print every answer about an item has. */
     private void finish(Answer a, Recipes.Entry e) {
         String id = e.id();
         if (!Recipes.of(id).isEmpty()) a.acts.add(new Act("Recipe", Kind.RECIPE, id));
-        if (!facts.alone()) {
+        if (!facts.alone() || bazaar(id) != null) {
             if (facts.bazaar(id) != null) a.acts.add(new Act("Open Bazaar", Kind.COMMAND, "bz " + e.plain()));
             else if (auction(id) > 0) a.acts.add(new Act("Open auctions", Kind.COMMAND, "ahs " + e.plain()));
         }
         a.acts.add(new Act("Wiki", Kind.LINK, Sources.wiki(id)));
         if (usedAuctions) a.acts.add(new Act("Auction prices from SkyCofl", Kind.LINK, "https://sky.coflnet.com"));
-        if (facts.alone()) a.notes.add("Your profile can't trade with other players, so the Bazaar and Auction House are left out.");
+        if (facts.alone()) a.notes.add("This is for " + whose() + ", which can't trade with other players, so the Bazaar and Auction House are left out."
+                + (facts.mode() == Mode.STRANDED ? " Stranded can't leave its island and Garden either, so what is only found elsewhere is out of reach." : ""));
         else if (usedAuctions || !costs.isEmpty() && facts.trouble().isEmpty() && !facts.waiting()) a.notes.add("Prices are from the last few minutes" + (usedAuctions ? ", and auctions are the cheapest Buy It Now" : "") + ".");
     }
 
@@ -556,8 +756,8 @@ public final class Ask {
 
     private Answer price(Recipes.Entry e) {
         Answer a = new Answer("What " + e.plain() + " costs", e.id());
-        a.waiting = true;
-        Facts.Bazaar b = facts.alone() ? null : facts.bazaar(e.id());
+        a.waiting = a.depends = true;
+        Facts.Bazaar b = bazaar(e.id());
         List<Row> rows = a.section("Prices");
         long amount = 1;
         Matcher m = NUMBER.matcher(low);
@@ -565,18 +765,20 @@ public final class Ask {
         if (m.find() && Names.words(e.plain()).stream().noneMatch(w -> w.equals(m.group(1)))) amount = Math.max(1, (long) number(m.group(1), m.group(2)));
         String of = amount == 1 ? "One" : full(amount);
         if (b != null) {
-            a.says.add(of + " costs about " + coins(b.buy() * amount) + " coins on the Bazaar, and sells for " + coins(b.sell() * amount) + ".");
+            a.says.add(of + " costs about " + coins(b.buy() * amount) + " coins on the Bazaar" + (facts.alone() ? "." : ", and sells for " + coins(b.sell() * amount) + "."));
             rows.add(Row.of(e.id(), "Buy at once", coins(b.buy() * amount), ""));
-            rows.add(Row.of(e.id(), "Buy order", coins(b.sell() * amount), "Cheaper, but you wait for it"));
-            rows.add(Row.of(e.id(), "Sell at once", coins(b.sell() * amount), "Before the 1.25% tax"));
-            rows.add(Row.of(e.id(), "Sell offer", coins(b.offer() * amount), "Before the 1.25% tax"));
+            if (!facts.alone()) {
+                rows.add(Row.of(e.id(), "Buy order", coins(b.sell() * amount), "Cheaper, but you wait for it"));
+                rows.add(Row.of(e.id(), "Sell at once", coins(b.sell() * amount), "Before the 1.25% tax"));
+                rows.add(Row.of(e.id(), "Sell offer", coins(b.offer() * amount), "Before the 1.25% tax"));
+            }
         } else {
             double bin = auction(e.id());
             if (bin > 0) {
                 a.says.add("The cheapest one on the Auction House is " + coins(bin) + " coins.");
                 rows.add(Row.of(e.id(), "Cheapest Buy It Now", coins(bin), ""));
-            } else if (Sources.soulbound(e.id())) a.says.add("It's soulbound, so it isn't sold between players.");
-            else if (facts.alone()) a.says.add("Your profile can't use the Bazaar or Auction House.");
+            } else if (Sources.soulbound(e.id()) && !facts.alone()) a.says.add("It's soulbound, so it isn't sold between players.");
+            else if (cut(e.id())) a.says.add("You can't buy it from other players on " + whose() + "." + (alone(e.id()).isEmpty() ? "" : alone(e.id()).matches("(Craft|Forge) it") ? " You have to make it yourself." : " " + end(alone(e.id()))));
             else if (facts.waiting()) a.says.add("Looking up today's prices…");
             else if (bin < 0 && facts.trouble().isEmpty()) a.says.add("Clover couldn't look up auctions for it just now.");
             else a.says.add(facts.trouble().isEmpty() ? "Nobody is selling one right now." : "Clover couldn't look up prices: " + facts.trouble() + ".");
@@ -588,7 +790,7 @@ public final class Ask {
             Double x = making(r, 1);
             if (x != null && (made == null || x / r.count() < made)) made = x / r.count();
         }
-        if (made != null) rows.add(Row.of(e.id(), "Making it", coins(made * amount), "Buying all the parts"));
+        if (made != null && buyable(e.id())) rows.add(Row.of(e.id(), "Making it", coins(made * amount), "Buying all the parts"));
         if (facts.npc(e.id()) > 0) rows.add(Row.of(e.id(), "An NPC pays you", coins(facts.npc(e.id()) * amount), ""));
         a.acts.add(new Act("How to get it", Kind.ASK, "how to get " + ask(e.id())));
         finish(a, e);
@@ -626,7 +828,8 @@ public final class Ask {
         if (pieces.size() < 2 || single > worst + .1) return null;
         String name = pieces.getLast().plain().replaceAll(" ?(Helmet|Chestplate|Leggings|Boots)", "");
         Answer a = new Answer("How to get " + name + " armor", pieces.get(Math.min(1, pieces.size() - 1)).id());
-        a.waiting = true;
+        a.depends = true;
+        a.waiting = !facts.alone();
         List<Row> rows = a.section("Pieces");
         double buy = 0, make = 0;
         for (Recipes.Entry e : pieces) {
@@ -634,7 +837,7 @@ public final class Ask {
             if (s != null && (b == null || s.coins() < b.coins())) b = s;
             Double made = null;
             for (Recipes.Recipe r : Recipes.of(e.id())) {
-                Double x = making(r, 1);
+                Double x = facts.alone() ? null : making(r, 1);
                 if (x != null && (made == null || x < made)) made = x;
             }
             buy = b == null || buy < 0 ? -1 : buy + b.coins();
@@ -644,9 +847,15 @@ public final class Ask {
             rows.add(Row.of(e.id(), e.plain(), facts.have(e.id()) > 0 ? "Have it" : b == null ? "" : coins(b.coins()), how).click(new Act("", Kind.ASK, "how to get " + e.plain())));
         }
         if (buy > 0) a.says.add("Fastest: buy all " + pieces.size() + " pieces for about " + coins(buy) + " coins" + purse(buy) + ".");
-        else if (facts.waiting()) a.says.add("Looking up today's prices…");
+        else if (facts.waiting() && !facts.alone()) a.says.add("Looking up today's prices…");
         if (make > 0 && (buy <= 0 || make < buy * .97)) a.says.add((buy > 0 ? "Cheapest: craft" : "Fastest: buy the parts and craft") + " them for about " + coins(make) + (buy > 0 ? ", which saves " + coins(buy - make) + "." : "."));
         else if (make > 0) a.says.add("Crafting them costs about " + coins(make) + ", so buying is also the cheapest.");
+        if (facts.alone()) {
+            List<String> made = pieces.stream().map(Recipes.Entry::id).filter(id -> !Recipes.of(id).isEmpty()).toList();
+            if (made.size() == pieces.size() && a.says.isEmpty()) a.says.add("Fastest: gather what's below and craft all " + made.size() + " pieces.");
+            if (!made.isEmpty()) gathering(a, made, Set.of());
+            a.notes.add("This is for " + whose() + ", which can't trade with other players, so the Bazaar and Auction House are left out.");
+        }
         if (a.says.isEmpty()) a.says.add("Click a piece to see how to get it.");
         String needs = pieces.getLast().needs();
         if (!needs.isEmpty()) a.notes.add("Crafting it needs " + needs + ".");

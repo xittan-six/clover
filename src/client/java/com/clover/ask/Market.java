@@ -176,7 +176,7 @@ public final class Market implements Facts {
         if (!tag.matches("[A-Z0-9_]+")) return 0;
         Price known = BINS.get(id);
         if (known != null && System.currentTimeMillis() - known.at() < (known.coins() < 0 ? AGAIN : FRESH)) return known.coins();
-        String tier = pet ? Names.RARITIES.get(id.charAt(id.length() - 1) - '0') : null;
+        String tier = pet ? Names.rarity(id) : null;
         look("bin " + id, () -> BINS.put(id, new Price(cheapest(JsonParser.parseString(fetch(AUCTIONS + tag + "/active/bin")).getAsJsonArray(), tier), System.currentTimeMillis())),
                 () -> BINS.put(id, new Price(-1, System.currentTimeMillis())));
         // An older price is better than none while the new one comes.
@@ -195,9 +195,8 @@ public final class Market implements Facts {
     @Override
     public long purse() { return Materials.carried(Recipes.COINS); }
 
-    /** Ironman, Bingo and Stranded all have their own sign on the sidebar. */
     @Override
-    public boolean alone() { return SkyBlock.sidebarHas("♲") || SkyBlock.sidebarHas("Ⓑ") || SkyBlock.sidebarHas("Stranded"); }
+    public SkyBlock.Mode mode() { return SkyBlock.mode(); }
 
     @Override
     public Fortune fortune(String crop) { return FortuneSeen.of(crop); }

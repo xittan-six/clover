@@ -28,11 +28,30 @@ public final class SkyBlock {
 
     private static final Pattern PLACE = Pattern.compile("[⏣ф\uE067\uE020]\\s*(.+)$");
     private static final Pattern AREA = Pattern.compile("^Area: (.+)$");
+    /** What kind of profile is being played. All but the first are cut off from other players' trades. */
+    public enum Mode {
+        NORMAL("Normal", ""), IRONMAN("Ironman", "♲"), STRANDED("Stranded", "☀"), BINGO("Bingo", "Ⓑ");
+
+        public final String label, sign;
+
+        Mode(String label, String sign) {
+            this.label = label;
+            this.sign = sign;
+        }
+
+        static Mode signed(String text) {
+            for (Mode m : values()) if (m != NORMAL && text.contains(m.sign)) return m;
+            return NORMAL;
+        }
+    }
+
     private static final long EVERY_MS = 250;
 
     private static boolean here;
     private static List<String> sidebar = List.of(), sidebarColoured = List.of(), tab = List.of(), tabColoured = List.of();
     private static String place = "", area = "";
+    /** Kept between worlds, as the sidebar takes a moment to come back. */
+    private static Mode mode = Mode.NORMAL;
     private static Object level;
     private static long readAt;
 
@@ -53,7 +72,8 @@ public final class SkyBlock {
         readAt = now;
         Scoreboard board = mc.level.getScoreboard();
         Objective objective = board.getDisplayObjective(DisplaySlot.SIDEBAR);
-        here = objective != null && Text.plain(objective.getDisplayName()).toUpperCase(Locale.ROOT).contains("SKYBLOCK");
+        String title = objective == null ? "" : Text.plain(objective.getDisplayName()).toUpperCase(Locale.ROOT);
+        here = title.contains("SKYBLOCK");
         if (!here) {
             sidebar = sidebarColoured = tab = tabColoured = List.of();
             place = area = "";
@@ -66,6 +86,7 @@ public final class SkyBlock {
         sidebarColoured = List.copyOf(lines);
         sidebar = lines.stream().map(l -> Text.strip(l).trim()).toList();
         readTab(mc);
+        readMode(title);
         place = "";
         for (String line : sidebar) {
             Matcher m = PLACE.matcher(line);
@@ -86,6 +107,25 @@ public final class SkyBlock {
         PlayerTeam team = board.getPlayersTeam(entry.owner());
         String text = team == null ? "" : Text.legacy(Component.empty().append(team.getPlayerPrefix()).append(team.getPlayerSuffix()));
         return Text.strip(text).isBlank() ? Text.legacy(entry.ownerName()) : text;
+    }
+
+    /**
+     * Hypixel puts the profile's sign after the sidebar's title, as in "SKYBLOCK ♲", and after its name
+     * on the tab list. It used to be a line of its own, "♲ Ironman". The sun alone says nothing, as it is
+     * also beside the time of day.
+     */
+    private static void readMode(String title) {
+        Mode seen = Mode.signed(title);
+        boolean named = false;
+        for (String line : tab) if (line.trim().startsWith("Profile:")) {
+            named = true;
+            if (seen == Mode.NORMAL) seen = Mode.signed(line);
+        }
+        for (String line : sidebar) for (Mode m : Mode.values())
+            if (seen == Mode.NORMAL && m != Mode.NORMAL && line.equals(m.sign + " " + m.label)) seen = m;
+        // On someone else's island the title says GUEST in place of your sign.
+        if (seen == Mode.NORMAL && !named && title.contains("GUEST")) return;
+        mode = seen;
     }
 
     private static void readTab(Minecraft mc) {
@@ -127,6 +167,8 @@ public final class SkyBlock {
     public static List<String> tabColoured() { return tabColoured; }
     /** The small place on the sidebar: "Village", "Royal Mines". Empty when unknown. */
     public static String place() { return place; }
+    /** The kind of profile being played, or last played when that can't be seen. */
+    public static Mode mode() { return mode; }
     /** The island on the tab list: "The End", "Dwarven Mines". Empty when unknown or turned off. */
     public static String area() { return area; }
 

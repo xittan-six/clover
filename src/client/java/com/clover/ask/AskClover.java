@@ -27,6 +27,8 @@ public final class AskClover {
                 new Setting.KeyAction(ID + ".open", "Ask key", "Opens the question box.", "Open", () -> open(null)),
                 new Setting.Note("How to use it", () -> "Type /ask and your question, such as /ask how to get Glacial Scythe the fastest way. "
                         + "It knows recipes, shops, drops, prices, where people are and what farming makes. Your farming fortune comes from the Stats widget in the tab list, so turn that on in /tablist."),
+                new Setting.Note("Ironman and other profiles", () -> "Clover sees which kind of profile you're on. Ironman, Stranded and Bingo get answers without the Bazaar and Auction House, "
+                        + "with everything there is to gather yourself. Add \"on ironman\" or \"on a normal profile\" to a question to ask about the other kind."),
                 new Setting.Note("Where prices come from", () -> "The Bazaar and NPC prices are Hypixel's own. Auction prices are from SkyCofl, sky.coflnet.com. "
                         + "They're looked up only when you ask, and your question never leaves your game.")));
     }

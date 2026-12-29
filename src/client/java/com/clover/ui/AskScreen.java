@@ -1,5 +1,6 @@
 package com.clover.ui;
 
+import com.clover.SkyBlock;
 import com.clover.Text;
 import com.clover.ask.Answer;
 import com.clover.ask.Ask;
@@ -291,6 +292,8 @@ public final class AskScreen extends Screen {
         Chrome.panel(g, px(), py(), pw(), ph(), Theme.RADIUS_LG, Draw.alpha(Theme.surface(), Math.max(.9f, Theme.panelOpacity())));
         Chrome.motif(g, px(), py(), pw(), Theme.RADIUS_LG);
         Draw.textBold(g, font, "Ask Clover", left() + 2, py() + 13, Theme.text());
+        // Which kind of profile the answers are for, so a wrong guess would show.
+        if (SkyBlock.here()) Draw.text(g, font, SkyBlock.mode().label + " profile", left() + 10 + Draw.boldWidth(font, "Ask Clover"), py() + 13, Theme.dim());
         if (asked != null) {
             int bx = px() + pw() - PAD - 46;
             boolean hot = Chrome.contains(bx, py() + 7, 46, 18, mx, my);
