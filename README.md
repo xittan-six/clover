@@ -58,7 +58,14 @@ On the right of the Museum's menus, Clover lists what isn't donated yet, the eas
 you open. The box on top of the menu lists what you have all the parts for, and a click opens Hypixel's own recipe menu.
 How long things take is a rough guess, there to put the quick ones first. What you own and donated stays in `config/clover/`.
 
+## Messages
+Type `/messages` to add friends who have Clover and text them, with pictures and GIFs. New ones pop up at the bottom right.
+They go through Clover's own server, never Hypixel's chat, and are deleted there once they arrive or after a week. They are
+not end-to-end encrypted. Only friends, where both said yes, can write to each other.
+
 ## Dwarven Mines
+The Puzzler Solver lights up the block the Puzzler in the Dwarven Mines wants you to mine.
+
 Raffle tickets on the ground light up during the raffle, through walls and whatever is in front. Seeing things through
 walls can be against Hypixel's rules, so use that at your own risk, or turn off Through walls under Mining, Raffle Tickets.
 

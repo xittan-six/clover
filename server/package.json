@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Lets Clover players see each other's custom items and name colours.",
+  "description": "Lets Clover players see each other's custom items and name colours, and message each other.",
   "scripts": {
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",

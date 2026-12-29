@@ -14,7 +14,7 @@ import java.util.List;
  *
  * Not safe to share between threads; {@link Gifs} only ever uses one from its own.
  */
-final class GifDecoder {
+public final class GifDecoder {
 
     /** A picture bigger than this is refused rather than taking the game's memory with it. */
     private static final long MAX_PIXELS = 4096L * 4096L;
@@ -24,13 +24,13 @@ final class GifDecoder {
 
     private final byte[] b;
     private final List<Frame> frames = new ArrayList<>();
-    final int width, height;
+    public final int width, height;
     private final int[] canvas;
     private int[] saved;
     private int index;
     private int at;
 
-    GifDecoder(byte[] bytes) throws IOException {
+    public GifDecoder(byte[] bytes) throws IOException {
         b = bytes;
         if (b.length < 13 || b[0] != 'G' || b[1] != 'I' || b[2] != 'F') throw new IOException("not a GIF");
         width = u16(6);
@@ -49,7 +49,7 @@ final class GifDecoder {
         canvas = new int[width * height];
     }
 
-    int count() { return frames.size(); }
+    public int count() { return frames.size(); }
 
     private int u8(int i) { return b[i] & 255; }
     private int u16(int i) { return u8(i) | u8(i + 1) << 8; }
@@ -103,10 +103,10 @@ final class GifDecoder {
     }
 
     /** How long the frame {@link #next} last returned should show, in milliseconds. */
-    int delay() { return frames.get((index + frames.size() - 1) % frames.size()).delay(); }
+    public int delay() { return frames.get((index + frames.size() - 1) % frames.size()).delay(); }
 
     /** The next whole picture as ARGB, width by height. The same array every time: copy it to keep it. */
-    int[] next() {
+    public int[] next() {
         if (index == 0) Arrays.fill(canvas, 0);
         else {
             Frame p = frames.get(index - 1);

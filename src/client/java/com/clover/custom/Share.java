@@ -44,7 +44,7 @@ import java.util.function.Supplier;
  * change another player's looks. That key proves who you are without a login, and no
  * password or session is ever sent.
  */
-final class Share {
+public final class Share {
     private Share() { }
 
     private static final Logger LOG = LoggerFactory.getLogger("Clover sharing");
@@ -67,6 +67,9 @@ final class Share {
     static Supplier<CompletableFuture<Optional<ProfileKeyPair>>> keys =
             () -> Minecraft.getInstance().getProfileKeyPairManager().prepareKeyPair();
     static String server = server();
+
+    /** Where Clover's own server is, or nothing in a build without one. */
+    public static String address() { return server; }
 
     private static String server() {
         // A test points this at its own copy of the server; a released Clover never reads it.
@@ -240,7 +243,7 @@ final class Share {
         uploading = true;
         keys.get().thenCompose(pair -> {
             if (pair.isEmpty()) throw new IllegalStateException("no key");
-            return HTTP.sendAsync(request("/me", signed(pair.get(), me, payload)), HttpResponse.BodyHandlers.ofString());
+            return HTTP.sendAsync(request("/me", signed(pair.get(), me, "clover-looks", payload, "looks")), HttpResponse.BodyHandlers.ofString());
         }).whenComplete((answer, error) -> mc.execute(() -> {
             uploading = false;
             boolean ok = error == null && answer.statusCode() == 200;
@@ -260,18 +263,23 @@ final class Share {
         }));
     }
 
+    /** Proof for Clover's server of whose game this is, for one purpose. Fails when the game has no key. */
+    public static CompletableFuture<String> proof(UUID me, String purpose, String what) {
+        return keys.get().thenApply(pair -> signed(pair.orElseThrow(() -> new IllegalStateException("no key")), me, purpose, what, null));
+    }
+
     /** What is signed says what it is for, so the signature is good for nothing else, chat included. */
-    private static String signed(ProfileKeyPair pair, UUID me, String payload) {
+    private static String signed(ProfileKeyPair pair, UUID me, String purpose, String payload, String sentAs) {
         try {
             long time = System.currentTimeMillis();
             Signature signature = Signature.getInstance("SHA256withRSA");
             signature.initSign(pair.privateKey());
-            signature.update(("clover-looks\n" + me + "\n" + time + "\n" + payload).getBytes(StandardCharsets.UTF_8));
+            signature.update((purpose + "\n" + me + "\n" + time + "\n" + payload).getBytes(StandardCharsets.UTF_8));
             var key = pair.publicKey().data();
             JsonObject o = new JsonObject();
             o.addProperty("player", me.toString());
             o.addProperty("time", time);
-            o.addProperty("looks", payload);
+            if (sentAs != null) o.addProperty(sentAs, payload);
             o.addProperty("signature", base64(signature.sign()));
             o.addProperty("key", base64(key.key().getEncoded()));
             o.addProperty("keyExpires", key.expiresAt().toEpochMilli());

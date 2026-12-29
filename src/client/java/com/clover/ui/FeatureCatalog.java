@@ -59,6 +59,7 @@ public final class FeatureCatalog {
         c.single("inventory.armorHex", "Inventory");
         c.single("qol.auctionTotal", "Inventory");
         c.single("tools.museum", "Inventory");
+        c.single("chat.messages", "Chat & Alerts");
         c.single("alerts", "Chat & Alerts");
         c.single("chat.drops", "Chat & Alerts");
         c.single("qol.copychat", "Chat & Alerts");
@@ -69,6 +70,7 @@ public final class FeatureCatalog {
         c.single("hud.forge", "Mining");
         c.single("mining.raffle", "Mining");
         c.single("mining.king", "Mining");
+        c.single("mining.puzzler", "Mining");
         c.single("visual.enderNodes", "The End");
         c.single("rift.guide", "Rift");
         c.single("events.beachBall", "Year of the Seal");

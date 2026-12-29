@@ -16,11 +16,11 @@ import java.util.function.Consumer;
  * EditBox is a widget with its own bounds, and this screen recomputes every position each
  * frame, like every hit test in the menus. Caret, arrows, Home/End, Ctrl+A/C/V/Backspace.
  */
-final class Field {
+public final class Field {
 
-    String text = "";
-    int caret;
-    boolean focused;
+    public String text = "";
+    public int caret;
+    public boolean focused;
     /** Ctrl+A: the next edit replaces everything. */
     private boolean all;
     private final int max;
@@ -29,18 +29,18 @@ final class Field {
     private final Anim focus = new Anim(), hot = new Anim();
     private int scroll;
 
-    Field(int max, Consumer<String> changed) {
+    public Field(int max, Consumer<String> changed) {
         this.max = max;
         this.changed = changed;
     }
 
-    void set(String value) {
+    public void set(String value) {
         text = value == null ? "" : value;
         caret = text.length();
         all = false;
     }
 
-    void draw(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, String placeholder, int mx, int my) {
+    public void draw(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, String placeholder, int mx, int my) {
         float f = focus.to(focused ? 1 : 0, Theme.EASE_FAST);
         float o = hot.to(Picker.in(x, y, w, h, mx, my) ? 1 : 0, Theme.EASE_FAST);
         Draw.roundedRect(g, x, y, w, h, 5, Draw.lerp(Theme.input(), Theme.hover(), o * (1 - f) * .6f));
@@ -67,7 +67,7 @@ final class Field {
     }
 
     /** Put text at the caret, for the code chips under the name field. */
-    void insert(String s) {
+    public void insert(String s) {
         if (all) { text = ""; caret = 0; all = false; }
         if (text.length() + s.length() > max) return;
         text = text.substring(0, caret) + s + text.substring(caret);
@@ -75,13 +75,13 @@ final class Field {
         changed.accept(text);
     }
 
-    boolean typed(char c) {
+    public boolean typed(char c) {
         if (!focused || c < 32 || c == 127) return false;
         insert(String.valueOf(c));
         return true;
     }
 
-    boolean key(KeyEvent e) {
+    public boolean key(KeyEvent e) {
         if (!focused) return false;
         boolean ctrl = e.hasControlDownWithQuirk();
         int k = e.key();
@@ -124,7 +124,7 @@ final class Field {
     }
 
     /** Click inside: focus and put the caret under the mouse. */
-    void clickAt(Font font, int x, int mx) {
+    public void clickAt(Font font, int x, int mx) {
         focused = true;
         all = false;
         int rel = mx - (x + 6) + scroll;

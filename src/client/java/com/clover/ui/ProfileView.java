@@ -28,6 +28,10 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.21.0", "Messages and the Puzzler", List.of(
+                    "Type /messages to add friends who have Clover and text them",
+                    "New messages, pictures and GIFs pop up at the bottom right",
+                    "The block the Puzzler wants you to mine lights up in the Dwarven Mines")),
             new Release("v0.20.6", "Runes in first person", List.of(
                     "Your own runes no longer play in first person, only in third person",
                     "Own runes in first person, in the Customizer settings, brings them back")),

@@ -81,6 +81,8 @@ final class MenuIcons {
             case "qol.auctionTotal", "hud.powder", "hud.scoreboard" -> CHART;
             case "chat.drops", "tools.talismans", "tools.museum" -> STAR;
             case "alerts" -> BELL;
+            case "chat.messages" -> CHAT;
+            case "mining.puzzler" -> CROSSHAIR;
             case "hud.commissions", "inventory.recipes" -> SCROLL;
             case "inventory.style" -> PALETTE;
             case "hud.forge" -> WRENCH;

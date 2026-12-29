@@ -112,6 +112,8 @@ public class CloverClient implements ClientModInitializer {
             registry.add(Gifs.module());
             registry.add(com.clover.hud.Sidebar.module());
             registry.add(ArmorHud.module());
+            registry.add(com.clover.chat.Chat.module());
+            registry.add(com.clover.mining.Puzzler.module());
             registry.add(PetHud.module());
             registry.add(Cooldowns.module());
             registry.add(InventoryPreview.module());
@@ -208,10 +210,13 @@ public class CloverClient implements ClientModInitializer {
         MiningHud.init();
         com.clover.mining.RaffleTickets.init();
         com.clover.mining.DwarvenKings.init();
+        com.clover.mining.Puzzler.init();
+        com.clover.chat.Chat.init();
         com.clover.rift.RiftGuide.init();
         com.clover.update.Updater.init();
         HudElementRegistry.addLast(id("alert"), (g, delta) -> Alert.draw(g));
         // Last, so a toast sits over every readout including the popup above.
+        HudElementRegistry.addLast(id("messages"), (g, delta) -> com.clover.chat.Popups.draw(g));
         HudElementRegistry.addLast(id("toast"), (g, delta) -> Toast.draw(g));
 
         // Opened next tick, because the chat screen that ran the command closes itself after this returns.
@@ -237,7 +242,8 @@ public class CloverClient implements ClientModInitializer {
             // The game only hears letters while one of its own text boxes has focus. These draw their own.
             if (menu(screen) || screen instanceof HudPlacementScreen || screen instanceof com.clover.ui.SlotScreen
                     || screen instanceof com.clover.custom.CustomizeScreen || screen instanceof com.clover.ui.RecipeScreen
-                    || screen instanceof com.clover.ui.AskScreen || screen instanceof com.clover.ui.TalismanScreen)
+                    || screen instanceof com.clover.ui.AskScreen || screen instanceof com.clover.ui.TalismanScreen
+                    || screen instanceof com.clover.ui.MessagesScreen)
                 client.onTextInputFocusChange(screen, true);
             if (menu(screen) || screen instanceof HudPlacementScreen)
                 ScreenEvents.remove(screen).register(s -> Config.save(registry()));

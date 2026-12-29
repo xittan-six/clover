@@ -149,6 +149,39 @@ public final class Pictures {
         p.draw(g, x, y, w, h, fit, Math.max(1f, zoom), ax, ay, alpha, smooth, speed);
     }
 
+    // -- pictures from somewhere other than the folder -----------------------------------
+
+    /** Reads a picture and keeps it under a name no file can have. Slow, so not for the game's thread. Returns its size. */
+    public static int[] hold(String name, byte[] bytes) throws IOException {
+        Picture p = new Picture(bytes);
+        Minecraft.getInstance().execute(() -> {
+            Picture was = open.put(HELD + name, p);
+            if (was != null) was.close();
+        });
+        return new int[]{p.w, p.h};
+    }
+
+    public static void drawHeld(GuiGraphicsExtractor g, String name, int x, int y, int w, int h) {
+        Picture p = open.get(HELD + name);
+        if (p != null && w > 0 && h > 0) p.draw(g, x, y, w, h, Fit.FILL, 1, .5f, .5f, 1, true, 1);
+    }
+
+    public static void letGo(String name) {
+        Picture was = open.remove(HELD + name);
+        if (was != null) was.close();
+    }
+
+    private static final String HELD = "/held/";
+
+    /** A still the right way up, as ARGB. */
+    public record Still(int[] argb, int w, int h) { }
+
+    public static Still still(byte[] bytes) throws IOException {
+        Picture p = new Picture(bytes);
+        if (p.still == null) throw new IOException("not a still");
+        return new Still(p.still, p.w, p.h);
+    }
+
     private record Ready(int[] abgr, int w, int h, int delay, int shrink) { }
 
     private static final class Texture extends DynamicTexture {

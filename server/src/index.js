@@ -4,8 +4,12 @@
  *   POST /me      your looks, signed with the key Mojang gives your game
  *   POST /looks   the looks of the players around you, by account id
  *
- * The only things kept are an account id, the looks, and when they last changed.
+ * The only things kept are an account id, the looks, and when they last changed. Messages between
+ * players are in chat.js.
  */
+import { chat, Inbox } from "./chat.js";
+
+export { Inbox };
 
 const MAX_LOOKS = 32 * 1024;
 const MAX_UPLOAD = 64 * 1024;
@@ -24,10 +28,10 @@ const BUILT_IN_KEYS = [
   "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAt4t9NPuu7cktclnaH7eZj0omkLcJHeLz5MKsyJEntHZ0INtuBjSSul3Pp3pBeJN8k3ADdcdBLUN90bcAi7WsQqTx3Ft363q3W7TbM8j2iTEdp/0uVspoRt/DP1tkaWFs/w2WwUv9jbVoBUzfUc4pSTIxRwdjmqjZQfvjwKNDbOx3IhP2H0WXodbISejPi1wBZqNW4m1rnZAXp/EpUguxA8mobCa4vUCBkyFDyXdl69/wUSJHyCPmgcMJ364OlAhIqtwVPShBZObvrK/f0BYk6ShJD3N7TFDatSYsIIdcTKRknaIm91s+EsMrdB9U4Yw+ZJ/pyCB4S3vk8zfDCnb0DWIxYH3/EMzaxl77djmTmMzi/JDITup5z3jfWtRZmrAhU2/+W5IO5hEpo3/bCS9PXIY5xb41Lmp2ZO8dXKtyD66Chchy0W129n8vPl2GIruOdrxsjZAHnneyAb9jm0uaGaphwnEnuecX/qgHY6ZMtayvLLsPst8PO6R1vufMy8WqjK+j7LnC1krL7CPDg0NEhyQTmw5l+NCNjSlvB1juM9V4PARg0bYCOkGXm7ydRCjSSH8CJXZpwnd5cBB5WKAX3KPzutRgMi/LFwNSMZzFuUyXaYOZPpD259yqph1LmGqegEdDriACVU+dVEONFMm8eIuBofe7ljmsAFKW9BINwK0CAwEAAQ==",
 ];
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Something wrong with what was sent, told to the sender. */
-class Refused extends Error {
+export class Refused extends Error {
   constructor(status, message) {
     super(message);
     this.status = status;
@@ -39,6 +43,7 @@ export default {
     try {
       const { pathname } = new URL(request.url);
       if (request.method === "GET" && pathname === "/") return new Response("Clover's sharing server is running.\n");
+      if (pathname.startsWith("/chat/")) return await chat(request, env, pathname);
       if (request.method !== "POST") throw new Refused(404, "Nothing here.");
       if (pathname === "/me") return Response.json(await store(request, env));
       if (pathname === "/looks") return Response.json(await look(request, env));
@@ -98,11 +103,8 @@ async function look(request, env) {
 async function store(request, env) {
   const sent = await body(request);
   const { player, time, looks } = sent;
-  if (typeof player !== "string" || !UUID.test(player)) throw new Refused(400, "That is not an account id.");
   if (typeof looks !== "string" || looks.length > MAX_LOOKS) throw new Refused(413, "Those looks are too big.");
-  if (!Number.isSafeInteger(time) || Math.abs(Date.now() - time) > MAX_CLOCK_MS)
-    throw new Refused(400, "The computer's clock is wrong.");
-  await verify(sent, env);
+  await signedBy(sent, "clover-looks", looks, env);
 
   let parsed;
   try {
@@ -123,9 +125,13 @@ async function store(request, env) {
 
 /**
  * Mojang signs each player's key together with their account id. So a good signature on the key says
- * who holds it, and a good signature on the looks says that they sent them.
+ * who holds it, and a good signature on the rest says that they sent it. What it is for is part of what
+ * is signed, so a signature made for one thing is no good for another.
  */
-async function verify({ player, time, looks, signature, key, keyExpires, keySignature }, env) {
+export async function signedBy({ player, time, signature, key, keyExpires, keySignature }, purpose, what, env) {
+  if (typeof player !== "string" || !UUID.test(player)) throw new Refused(400, "That is not an account id.");
+  if (!Number.isSafeInteger(time) || Math.abs(Date.now() - time) > MAX_CLOCK_MS)
+    throw new Refused(400, "The computer's clock is wrong.");
   if (!Number.isSafeInteger(keyExpires) || keyExpires < Date.now()) throw new Refused(401, "That key has expired.");
   const keyBytes = bytes(key);
   const signedKey = new Uint8Array(24 + keyBytes.length);
@@ -134,7 +140,7 @@ async function verify({ player, time, looks, signature, key, keyExpires, keySign
   signedKey.set(keyBytes, 24);
   if (!(await signedByMojang(signedKey, bytes(keySignature), env))) throw new Refused(401, "Mojang did not sign that key.");
 
-  const text = new TextEncoder().encode(`clover-looks\n${player}\n${time}\n${looks}`);
+  const text = new TextEncoder().encode(`${purpose}\n${player}\n${time}\n${what}`);
   if (!(await check(keyBytes, "SHA-256", bytes(signature), text))) throw new Refused(401, "The signature is wrong.");
 }
 
@@ -176,16 +182,10 @@ async function mojangKeys(env) {
 // ── helpers ──────────────────────────────────────────────────────────────────
 
 /** The request's JSON, cut off as soon as it is longer than anything Clover sends. */
-async function body(request) {
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of request.body ?? []) {
-    size += chunk.length;
-    if (size > MAX_UPLOAD) throw new Refused(413, "That is too big.");
-    chunks.push(chunk);
-  }
+export async function body(request) {
+  const sent = await raw(request, MAX_UPLOAD);
   try {
-    const parsed = JSON.parse(await new Blob(chunks).text());
+    const parsed = JSON.parse(new TextDecoder().decode(sent));
     if (parsed && typeof parsed === "object") return parsed;
   } catch {
     // Answered below.
@@ -199,4 +199,15 @@ function bytes(base64) {
   } catch {
     throw new Refused(400, "That can't be read.");
   }
+}
+
+export async function raw(request, most) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request.body ?? []) {
+    size += chunk.length;
+    if (size > most) throw new Refused(413, "That is too big.");
+    chunks.push(chunk);
+  }
+  return new Uint8Array(await new Blob(chunks).arrayBuffer());
 }

@@ -178,6 +178,13 @@ public final class Toast {
         }
     }
 
+    /** How much of the corner the toasts take, for what stacks above them. */
+    public static int height() {
+        int h = 0;
+        for (Entry e : live) if (!e.done()) h += e.height() + GAP;
+        return h;
+    }
+
     public static void clear() {
         live.clear();
     }

@@ -1,6 +1,11 @@
 For Minecraft 26.3 with Fabric Loader 0.20.1+ and Fabric API 0.170.0+.
 
-- Changed: your own runes no longer play in first person. They show in third person, and other Clover players still see them
-- To bring them back, open the Customizer settings and set Own runes in first person to Weapons and tools or All
+- New: Messages. Type /messages, add a friend by their Minecraft name, and text each other once they say yes. You both need this version of Clover
+- New messages, pictures and GIFs slide in at the bottom right for a few seconds. You choose how long, or turn them off
+- Send a picture or GIF from a file, by dropping it on the window, by pasting it, or with a link to a GIF
+- /cmsg and a name sends a message without opening anything, and /cr answers whoever wrote last
+- Only friends can write to you. You can remove or block anyone, and turn friend requests off
+- Messages go through Clover's own server and never through Hypixel. They are deleted there once they arrive, or after a week. They are not end-to-end encrypted, so don't send passwords
+- New: Puzzler Solver lights up the block the Puzzler in the Dwarven Mines wants you to mine
 
-With 0.10.0 or newer this installs itself. Otherwise put `clover-0.20.6.jar` in your mods folder and take out any older Clover jar.
+With 0.10.0 or newer this installs itself. Otherwise put `clover-0.21.0.jar` in your mods folder and take out any older Clover jar.

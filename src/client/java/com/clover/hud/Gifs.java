@@ -126,7 +126,7 @@ public final class Gifs {
      * Opens the computer's own file picker, which answers later through a callback.
      * {@code then} may be called on any thread, {@code failed} on the game's.
      */
-    static void pick(String kind, String endings, boolean many, Consumer<List<Path>> then, Runnable failed) {
+    public static void pick(String kind, String endings, boolean many, Consumer<List<Path>> then, Runnable failed) {
         if (choosing) return;
         choosing = true;
         ByteBuffer name = MemoryUtil.memUTF8(kind), pattern = MemoryUtil.memUTF8(endings);
@@ -410,7 +410,7 @@ public final class Gifs {
     }
 
     /** ARGB to ABGR at another size, no bigger: each new pixel the average of those it covers. */
-    static int[] shrink(int[] src, int w, int h, int tw, int th) {
+    public static int[] shrink(int[] src, int w, int h, int tw, int th) {
         int[] out = new int[tw * th];
         for (int ty = 0; ty < th; ty++) {
             int y0 = (int) ((long) ty * h / th), y1 = (int) ((long) (ty + 1) * h / th);
