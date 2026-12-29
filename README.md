@@ -3,7 +3,7 @@
 A Hypixel Skyblock client mod for Minecraft 26.3 on Fabric, built from Goopendium. It shows
 information and changes how things look: mining, pet and armor readouts, ability
 cooldowns, storage previews, Ender Node glow, a guide through the whole Rift, an item customizer, alerts and visual options. It has no gameplay
-automation and shows no mobs, players or items through walls, except the tickets of the Dwarven Mines raffle and the marker of the Blood Room, which have a switch. It has nothing tied to dragsim.co.
+automation other than Auto Sell, which is off by default, and shows no mobs, players or items through walls, except the tickets of the Dwarven Mines raffle and the marker of the Blood Room, which have a switch. It has nothing tied to dragsim.co.
 
 What Hypixel writes in chat, menus and the tab list was taken from public sources, so a
 readout can go quiet if Hypixel rewords something.
@@ -64,9 +64,10 @@ They go through Clover's own server, never Hypixel's chat, and are deleted there
 not end-to-end encrypted. Only friends, where both said yes, can write to each other.
 New group asks friends into a group of up to 16. Whoever made it can rename it and remove players, and nobody is in it before they say yes.
 
-## Sell List
-Point at an item in any menu and press K to put it on your sell list. In a menu that buys, such as `/trades`, everything on the list
-lights up and clicks on your other items do nothing. Clover never clicks for you: Hypixel does not allow that.
+## Auto Sell
+Point at an item in any menu and press K to put it on your sell list. While `/trades` or `/boostercookiemenu` is open, Clover sells
+what is on the list and blocks your clicks on everything else. It never opens a menu. **Hypixel does not allow mods that click for you
+and can ban an account for it**, so it is off until you turn it on. Turn off "Sell for me" to only light the items up.
 
 ## Dwarven Mines
 The Puzzler Solver lights up the block the Puzzler in the Dwarven Mines wants you to mine.

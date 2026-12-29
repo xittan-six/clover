@@ -8,7 +8,7 @@ For Minecraft 26.3 with Fabric Loader 0.20.1+ and Fabric API 0.170.0+.
 - Only friends, and players in a group you joined, can write to you. You can remove or block anyone, and turn friend requests off
 - Messages go through Clover's own server and never through Hypixel. They are deleted there once they arrive, or after a week. They are not end-to-end encrypted, so don't send passwords
 - New: Blood Room Trail leads you to the Blood Room once your dungeon score is 300, with a trail on the floor that takes the shortest walk through the doors and round the walls, like the Rift guide's
-- New: Sell List. Press K over an item to list it, and /trades lights up what you sell and blocks clicks on everything else. You still click each sale yourself
+- New: Auto Sell. Press K over an item to list it, and Clover sells your list while /trades or /boostercookiemenu is open. It never opens them. Off by default: Hypixel does not allow mods that click for you and can ban for it. Turn off Sell for me to only light the items up
 - New: Puzzler Solver lights up the block the Puzzler in the Dwarven Mines wants you to mine
 
 With 0.10.0 or newer this installs itself. Otherwise put `clover-0.21.0.jar` in your mods folder and take out any older Clover jar.
