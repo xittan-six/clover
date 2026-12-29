@@ -134,13 +134,8 @@ public final class Paint {
 
     // ── saving ───────────────────────────────────────────────────────────────
 
-    /** A saved repaint, read back for editing; null when missing or not the same size as the sprite now. */
-    static Image readSaved(String paint, Image like) {
-        Image saved = load(paint);
-        return saved == null || saved.w != like.w || saved.h != like.h || saved.frames != like.frames ? null : saved;
-    }
-
-    private static Image load(String paint) {
+    /** A saved repaint, or null when missing. Pasted from another item, it need not be the size of this one's sprite. */
+    static Image load(String paint) {
         try {
             return decode(Files.readAllBytes(root().resolve(paint + ".png")), size(paint)[0], size(paint)[1]);
         } catch (Exception e) {

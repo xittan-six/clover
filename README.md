@@ -31,6 +31,7 @@ Rift guide progress is in
 Hold an item and type `/customize`, or set the Customize item key in Controls and press it over any slot.
 It restyles armor, weapons, heads, block textures and the colours of your name, on your screen. The Runes tab
 puts any SkyBlock rune on an item and plays it there; Clover draws runes itself, so Hypixel is never told.
+Copy look and Paste look (Ctrl+C and Ctrl+V) put the look you made for one item on another.
 
 Other players with Clover can see your items, runes and name colours, and you see theirs. For that Clover sends
 your looks to its own server (the `server` folder), signed with the key Mojang gives your game, and asks

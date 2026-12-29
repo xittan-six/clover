@@ -1368,7 +1368,7 @@ public final class CustomizeScreen extends Screen {
             Paint.Image own = Paint.read(item);
             if (own != null) {
                 Customize.Style st = Customize.style(item);
-                Paint.Image saved = st == null || st.paint == null ? null : Paint.readSaved(st.paint, own);
+                Paint.Image saved = st == null || st.paint == null ? null : Paint.load(st.paint);
                 paint = new PaintEditor(saved != null ? saved : own, own);
             }
         }
@@ -2795,11 +2795,78 @@ public final class CustomizeScreen extends Screen {
             Draw.roundedRect(g, matchX(), y, w, 20, 10, Draw.alpha(Theme.accent(), .14f + .14f * t));
             Draw.textCentered(g, font, MATCH, matchX() + w / 2, y + 6, Theme.accent());
         }
-        Draw.textCentered(g, font, footnote(), px + pw / 2 + 40, y + 6, Theme.dim());
         int dw = 70, dx = px + pw - EDGE - dw;
+        int from = px + EDGE;
+        if (resets()) {
+            pill(g, "copyLook", COPY, copyX(), y, hasItem && (paint != null && paint.dirty || Customize.style(item) != null), mx, my);
+            pill(g, "pasteLook", undoes() ? UNDO : PASTE, pasteLookX(), y, undoes() || hasItem && LookCopy.held != null, mx, my);
+            from = pasteLookX() + pillW(PASTE);
+        }
+        // Centred when there is room, else between the buttons.
+        String foot = footnote();
+        if (font.width(foot) > dx - from - 16) foot = foot.startsWith("Only") ? "Only you see this" : "Clover players see this";
+        foot = Draw.fit(font, foot, dx - from - 16);
+        int fw = font.width(foot);
+        Draw.text(g, font, foot, Math.max(from + 8, Math.min(dx - 8 - fw, px + pw / 2 + 40 - fw / 2)), y + 6, Theme.dim());
         float d = anim("done").to(over(dx, y, dw, 20, mx, my) ? 1 : 0, Theme.EASE_FAST);
         Draw.roundedRect(g, dx, y, dw, 20, 10, Draw.lerp(Theme.accent(), Draw.lerp(Theme.accent(), 0xFFFFFFFF, .18f), d));
         Draw.textCentered(g, font, "Done", dx + dw / 2, y + 6, Theme.bg());
+    }
+
+    // Copy a look from one item and paste it on another.
+
+    private static final String COPY = "Copy look", PASTE = "Paste look", UNDO = "Undo paste";
+
+    /** What the item looked like before the last paste, until something else changes. */
+    private LookCopy beforePaste;
+    private boolean pasted;
+    private int pastedAt;
+
+    private int pillW(String label) { return Math.max(font.width(label), label.equals(PASTE) ? font.width(UNDO) : 0) + 20; }
+    private int copyX() { return matches() ? matchX() + font.width(MATCH) + 26 : matchX(); }
+    private int pasteLookX() { return copyX() + pillW(COPY) + 6; }
+    private boolean undoes() { return pasted && Customize.version() == pastedAt && (paint == null || !paint.dirty); }
+
+    private void pill(GuiGraphicsExtractor g, String key, String label, int x, int y, boolean on, int mx, int my) {
+        int w = pillW(label.equals(UNDO) ? PASTE : label);
+        float t = anim(key).to(on && over(x, y, w, 20, mx, my) ? 1 : 0, Theme.EASE_FAST);
+        Draw.roundedRect(g, x, y, w, 20, 10, Draw.alpha(on ? Theme.accent() : Theme.text(), on ? .14f + .14f * t : .05f));
+        Draw.textCentered(g, font, label, x + w / 2, y + 6, on ? Theme.accent() : Theme.dim());
+    }
+
+    private void copyLook() {
+        if (!hasItem) return;
+        savePaint();
+        LookCopy c = LookCopy.of(item);
+        if (c != null) LookCopy.held = c;
+        note(c == null ? "Nothing to copy yet" : "Look copied");
+    }
+
+    private void pasteLook() {
+        if (!hasItem) return;
+        boolean undo = undoes();
+        if (!undo && LookCopy.held == null) { note("Copy a look first"); return; }
+        savePaint();
+        List<String> left = List.of();
+        if (undo) {
+            if (beforePaste == null) LookCopy.clear(item);
+            else beforePaste.onto(item);
+        } else {
+            beforePaste = LookCopy.of(item);
+            left = LookCopy.held.onto(item);
+        }
+        // The tabs read the item again: its texture, colours and rune are all new.
+        paint = null;
+        paintTried = false;
+        if (paintable()) bindPaintPicker(); else texture = false;
+        if (!dyeable() && colourTarget == 0) colourTarget = 1;
+        runePick = worn();
+        if (runePick != null) runePickLevel = wornLevel();
+        syncHex();
+        Customize.save();
+        pasted = !undo;
+        pastedAt = Customize.version();
+        note(undo ? "Paste undone" : left.isEmpty() ? "Look pasted" : "Pasted, but not its " + String.join(" or ", left));
     }
 
     /** Puts this piece's colours and glint on the rest of the armour you are wearing. */
@@ -2866,6 +2933,8 @@ public final class CustomizeScreen extends Screen {
                 return true;
             }
             if (matches() && over(matchX(), fy, font.width(MATCH) + 20, 20, mx, my)) { matchSet(); return true; }
+            if (resets() && over(copyX(), fy, pillW(COPY), 20, mx, my)) { copyLook(); return true; }
+            if (resets() && over(pasteLookX(), fy, pillW(PASTE), 20, mx, my)) { pasteLook(); return true; }
             if (over(px + pw - EDGE - 70, fy, 70, 20, mx, my)) { onClose(); return true; }
         }
 
@@ -3040,6 +3109,8 @@ public final class CustomizeScreen extends Screen {
             }
             return true;
         }
+        if (resets() && event.isCopy()) { copyLook(); return true; }
+        if (resets() && event.isPaste()) { pasteLook(); return true; }
         if ((tab == Tab.DYES || tab == Tab.NAME) && event.isPaste()) { paste(); return true; }
         return super.keyPressed(event);
     }

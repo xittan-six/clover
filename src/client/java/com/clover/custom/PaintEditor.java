@@ -52,7 +52,7 @@ final class PaintEditor {
     Set<Integer> selection = Set.of();
     private Paint.Image base;
     private int reference, target;
-    private final Deque<int[]> undo = new ArrayDeque<>();
+    private final Deque<Paint.Image> undo = new ArrayDeque<>();
 
     PaintEditor(Paint.Image start, Paint.Image original) {
         this.original = original;
@@ -174,7 +174,7 @@ final class PaintEditor {
 
     /** Call before an edit begins (a press, not every drag step), so Undo steps back one action. */
     void snapshot() {
-        undo.push(img.argb.clone());
+        undo.push(img.copy());
         while (undo.size() > UNDO) undo.removeLast();
     }
 
@@ -184,9 +184,9 @@ final class PaintEditor {
 
     void undo() {
         if (undo.isEmpty()) return;
-        int[] prev = undo.pop();
-        System.arraycopy(prev, 0, img.argb, 0, prev.length);
+        img = undo.pop();
         dirty = true;
+        cleared = false;
         refresh();
         scope = Scope.NONE;
         selection = Set.of();
