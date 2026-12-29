@@ -8,6 +8,7 @@ import com.clover.qol.CommandBinds;
 import com.clover.qol.CopyChat;
 import com.clover.qol.DamageNumbers;
 import com.clover.qol.DropAlerts;
+import com.clover.qol.SellList;
 import com.clover.qol.SlotLock;
 import com.clover.storage.SnapshotStore;
 import com.clover.storage.StoragePreview;
@@ -140,6 +141,7 @@ public class CloverClient implements ClientModInitializer {
             registry.add(com.clover.storage.StorageView.module());
             registry.add(StoragePreview.module());
             registry.add(SlotLock.module());
+            registry.add(SellList.module());
             registry.add(com.clover.craft.RecipeHud.module());
             registry.add(com.clover.ask.AskClover.module());
             registry.add(com.clover.ask.TalismanBag.module());
@@ -162,6 +164,7 @@ public class CloverClient implements ClientModInitializer {
             FeatureCatalog.publicLayout(registry);
             Config.load(registry);
             SlotLock.load();
+            SellList.load();
         }
         return registry;
     }
@@ -194,6 +197,7 @@ public class CloverClient implements ClientModInitializer {
         com.clover.ui.Calculator.init();
         StoragePreview.init();
         SlotLock.init();
+        SellList.init();
         com.clover.craft.RecipeHud.init();
         com.clover.ask.AskClover.init();
         com.clover.ask.TalismanBag.init();

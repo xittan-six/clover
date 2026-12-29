@@ -64,6 +64,10 @@ They go through Clover's own server, never Hypixel's chat, and are deleted there
 not end-to-end encrypted. Only friends, where both said yes, can write to each other.
 New group asks friends into a group of up to 16. Whoever made it can rename it and remove players, and nobody is in it before they say yes.
 
+## Sell List
+Point at an item in any menu and press K to put it on your sell list. In a menu that buys, such as `/trades`, everything on the list
+lights up and clicks on your other items do nothing. Clover never clicks for you: Hypixel does not allow that.
+
 ## Dwarven Mines
 The Puzzler Solver lights up the block the Puzzler in the Dwarven Mines wants you to mine.
 

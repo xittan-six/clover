@@ -1,5 +1,6 @@
 package com.clover.hooks;
 
+import com.clover.qol.SellList;
 import com.clover.qol.SlotLock;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
@@ -24,12 +25,14 @@ abstract class SlotLockMixin {
 
     @Inject(method = "slotClicked(Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ContainerInput;)V", at = @At("HEAD"), cancellable = true)
     private void clover$locked(Slot slot, int slotId, int button, ContainerInput input, CallbackInfo ci) {
-        if (SlotLock.intercept((AbstractContainerScreen<?>) (Object) this, slot, button, input)) ci.cancel();
+        if (SlotLock.intercept((AbstractContainerScreen<?>) (Object) this, slot, button, input)
+                || SellList.intercept((AbstractContainerScreen<?>) (Object) this, slot)) ci.cancel();
     }
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void clover$keyPressed(KeyEvent event, CallbackInfoReturnable<Boolean> ci) {
-        if (SlotLock.keyPressed((AbstractContainerScreen<?>) (Object) this, event.key())) {
+        if (SlotLock.keyPressed((AbstractContainerScreen<?>) (Object) this, event.key())
+                || SellList.keyPressed((AbstractContainerScreen<?>) (Object) this, event.key())) {
             ci.setReturnValue(true);
         }
     }
