@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
  * Gets a picture ready to send: small enough for the server, and with nothing in it but the picture.
  * A photo from a phone can hold the place it was taken, so stills are always written anew.
  */
-final class Picture {
+public final class Picture {
     private Picture() { }
 
     static final int MOST = 1_400_000;
@@ -190,7 +190,7 @@ final class Picture {
     // -- where they come from ------------------------------------------------------------
 
     /** A picture that was copied, or null. The game itself only looks for text. */
-    static byte[] copied() {
+    public static byte[] copied() {
         for (String kind : new String[]{"image/gif", "image/png", "image/jpeg", "image/bmp"}) {
             try {
                 if (!SDLClipboard.SDL_HasClipboardData(kind)) continue;

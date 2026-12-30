@@ -61,6 +61,9 @@ public final class Market implements Facts {
 
     public static int news() { return NEWS.get(); }
 
+    /** Something else an open answer waits for has come. */
+    static void arrived() { NEWS.incrementAndGet(); }
+
     // ── looking up ───────────────────────────────────────────────────────────
 
     private static String fetch(String url) throws Exception {

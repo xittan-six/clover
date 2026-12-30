@@ -14,7 +14,7 @@ Minecraft 26.3, Fabric Loader 0.20.1+, Fabric API 0.170.0+ and Java 25.
 ## Controls
 - Right Shift opens the menu (rebindable in Controls)
 - `/clover` opens it too
-- `/ask` answers questions about SkyBlock, such as `/ask how to get Glacial Scythe the fastest way`
+- `/ask` answers questions about SkyBlock, such as `/ask how to get Glacial Scythe the fastest way`, and `/ask wiki Kuudra` reads a wiki page
 - `/talismans` opens the Talisman Guide
 - `/clover recipes` opens the recipe browser; set a Recipe key in its settings to open it over any item
 - With Toggle Sprint on (under General), the game's sprint key switches sprinting on and off
@@ -32,6 +32,7 @@ Hold an item and type `/customize`, or set the Customize item key in Controls an
 It restyles armor, weapons, heads, block textures and the colours of your name, on your screen. The Runes tab
 puts any SkyBlock rune on an item and plays it there; Clover draws runes itself, so Hypixel is never told.
 Copy look and Paste look (Ctrl+C and Ctrl+V) put the look you made for one item on another.
+Picture, in the Texture view, turns a PNG, JPG or GIF you pick, drop or paste into a 16x16 texture.
 
 Other players with Clover can see your items, runes and name colours, and you see theirs. For that Clover sends
 your looks to its own server (the `server` folder), signed with the key Mojang gives your game, and asks
@@ -47,7 +48,7 @@ Nicknames and small typos are fine. Your farming fortune is read from the Stats 
 "carrots an hour with 1500 fortune". Ask about rare drops too, such as "how rare is a judgement core with 200 magic find"
 or "rare drops from floor 7". Anything it doesn't know, it offers to look up on the wiki in your browser.
 
-Answers are worked out inside the game, so your question isn't sent anywhere. Prices are looked up only when you ask:
+Answers about items, prices and farming are worked out inside the game. The words of your question go to the [Hypixel SkyBlock Wiki](https://hypixelskyblock.minecraft.wiki/) to find the page that answers it, unless you turn Wiki answers off, and what it says is shown with credit (CC BY-NC-SA 3.0). None of it is copied into Clover. Prices are looked up only when you ask:
 Bazaar and NPC prices from Hypixel, and auction prices from [SkyCofl](https://sky.coflnet.com), which is sent the ids of the items.
 Where items come from is taken from the [NotEnoughUpdates item list](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO) (MIT).
 

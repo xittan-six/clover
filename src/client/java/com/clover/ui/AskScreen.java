@@ -3,9 +3,9 @@ package com.clover.ui;
 import com.clover.SkyBlock;
 import com.clover.Text;
 import com.clover.ask.Answer;
-import com.clover.ask.Ask;
 import com.clover.ask.AskClover;
 import com.clover.ask.Market;
+import com.clover.ask.Wiki;
 import com.clover.craft.Recipes;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
@@ -30,8 +30,8 @@ import java.util.concurrent.CompletableFuture;
 public final class AskScreen extends Screen {
     private static final int HEAD = 32, PAD = 12, WIDEST = 460, LONGEST = 160;
     private static final String[] EXAMPLES = {"How do I get Glacial Scythe the fastest way?", "How much money would I make an hour farming carrots?",
-            "What's the best crop to farm for money?", "What does a Yeti drop?", "What's the drop chance of a Judgement Core?", "What are the easiest talismans to get?", "How much is a Recombobulator?", "Where is the Wool Weaver?"};
-    private static final String[] EXAMPLE_ICONS = {"GLACIAL_SCYTHE", "CARROT_ITEM", "ENCHANTED_HAY_BALE", "BLUE_ICE_HUNK", "JUDGEMENT_CORE", "SPEED_TALISMAN", "RECOMBOBULATOR_3000", null};
+            "What's the best crop to farm for money?", "How does Magic Find work?", "What does a Yeti drop?", "What's the drop chance of a Judgement Core?", "What are the easiest talismans to get?", "How much is a Recombobulator?", "Where is the Wool Weaver?"};
+    private static final String[] EXAMPLE_ICONS = {"GLACIAL_SCYTHE", "CARROT_ITEM", "ENCHANTED_HAY_BALE", null, "BLUE_ICE_HUNK", "JUDGEMENT_CORE", "SPEED_TALISMAN", "RECOMBOBULATOR_3000", null};
 
     private final Font font = CloverFont.get();
     private final Screen parent;
@@ -108,7 +108,7 @@ public final class AskScreen extends Screen {
         if (answer != null && (news == Market.news() || now - answeredAt < 200)) return;
         news = Market.news();
         answeredAt = now;
-        answer = Ask.answer(asked, Market.NOW);
+        answer = Wiki.answer(asked, Market.NOW);
         laidW = -1;
     }
 
@@ -152,7 +152,7 @@ public final class AskScreen extends Screen {
 
     private int welcome(List<Block> out, int w) {
         int y = 2;
-        for (String line : Draw.wrap(font, "Ask how to get something, what it costs, what drops it, where someone is, or what a crop makes.", w, 3)) y = line(out, line, 0, y, Theme.muted());
+        for (String line : Draw.wrap(font, "Ask how to get something, what it costs, what drops it, how something works, or anything else the SkyBlock wiki knows.", w, 3)) y = line(out, line, 0, y, Theme.muted());
         y = heading(out, "Try one", y + 8, w);
         for (int i = 0; i < EXAMPLES.length; i++) y = question(out, EXAMPLES[i], EXAMPLE_ICONS[i], y, w);
         List<String> recent = AskClover.recent();
@@ -199,7 +199,7 @@ public final class AskScreen extends Screen {
         List<Integer> starts = new ArrayList<>();
         for (String s : answer.says) {
             starts.add(says.size());
-            says.addAll(Draw.wrap(font, s, w - 20, 5));
+            says.addAll(Draw.wrap(font, s, w - 20, 14));
         }
         if (!says.isEmpty()) {
             int h = says.size() * 11 + (answer.says.size() - 1) * 4 + 11;
@@ -215,11 +215,12 @@ public final class AskScreen extends Screen {
             }, null, null));
             y += h + 6;
         }
-        if (answer.waiting) {
+        if (answer.waiting || answer.reading) {
+            String busy = answer.waiting && answer.reading ? "Looking up prices and reading the wiki" : answer.reading ? "Reading the wiki" : "Looking up prices";
             out.add(new Block(0, y, w, 12, (g, at, hot) -> {
                 float t = System.currentTimeMillis() % 1200 / 1200f;
                 for (int i = 0; i < 3; i++) Draw.roundedRect(g, left() + 2 + i * 6, at + 3, 4, 4, 2, Draw.alpha(Theme.accent(), .3f + .7f * Math.max(0, 1 - Math.abs(t * 4 - .5f - i))));
-                Draw.text(g, font, "Looking up prices", left() + 24, at + 1, Theme.dim());
+                Draw.text(g, font, busy, left() + 24, at + 1, Theme.dim());
             }, null, null));
             y += 16;
         }
@@ -266,7 +267,7 @@ public final class AskScreen extends Screen {
     private int row(List<Block> out, Answer.Row r, int y, int w) {
         boolean icon = r.icon() != null;
         int from = icon ? 24 : 8, value = r.value().isEmpty() ? 0 : font.width(r.value()) + 10;
-        List<String> name = Draw.wrap(font, r.text(), w - from - value - 6, 4), sub = r.sub().isEmpty() ? List.of() : Draw.wrap(font, r.sub(), w - from - 8, 3);
+        List<String> name = Draw.wrap(font, r.text(), w - from - value - 6, icon ? 4 : 24), sub = r.sub().isEmpty() ? List.of() : Draw.wrap(font, r.sub(), w - from - 8, icon ? 3 : 16);
         int lines = name.size() + sub.size(), h = Math.max(20, lines * 10 + (lines == 1 ? 10 : 6));
         int colour = icon && r.icon() != null && Recipes.item(r.icon()) != null && r.text().startsWith(Recipes.known(r.icon()).plain())
                 ? Draw.lerp(Text.colourOf(Recipes.known(r.icon()).name(), Recipes.known(r.icon()).plain()), 0xFFFFFFFF, .28f) : Theme.text();

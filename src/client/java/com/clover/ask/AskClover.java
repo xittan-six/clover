@@ -13,7 +13,7 @@ import java.util.concurrent.CompletableFuture;
 public final class AskClover {
     private static final String ID = "tools.ask";
     private static final int RECENT = 6;
-    private static boolean enabled = true;
+    private static boolean enabled = true, wiki = true;
 
     /** What was asked since the game started, the newest first. */
     private static final List<String> ASKED = new ArrayList<>();
@@ -22,18 +22,23 @@ public final class AskClover {
     }
 
     public static Module module() {
-        return new Module(ID, "Ask Clover", "Ask how to get an item, what it costs, or what farming a crop makes.", "General",
+        return new Module(ID, "Ask Clover", "Ask how to get an item, what it costs, or how anything in SkyBlock works.", "General",
                 () -> enabled, v -> enabled = v, List.of(
                 new Setting.KeyAction(ID + ".open", "Ask key", "Opens the question box.", "Open", () -> open(null)),
                 new Setting.Note("How to use it", () -> "Type /ask and your question, such as /ask how to get Glacial Scythe the fastest way. "
-                        + "It knows recipes, shops, drops, prices, where people are and what farming makes. Your farming fortune comes from the Stats widget in the tab list, so turn that on in /tablist."),
+                        + "It knows recipes, shops, drops, prices, where people are and what farming makes, and reads the SkyBlock wiki for the rest. Your farming fortune comes from the Stats widget in the tab list, so turn that on in /tablist."),
+                new Setting.Toggle("Wiki answers", "Adds what the SkyBlock wiki says, and answers from it when Clover doesn't know.", () -> wiki, v -> wiki = v),
+                new Setting.Note("The wiki", () -> "It is the Hypixel SkyBlock Wiki, hypixelskyblock.minecraft.wiki, written by players and shared under CC BY-NC-SA 3.0. "
+                        + "Its pages are looked up only when you ask, so the words of your question go to the wiki and nowhere else. Type wiki and a name, such as /ask wiki Kuudra, to read a page here."),
                 new Setting.Note("Ironman and other profiles", () -> "Clover sees which kind of profile you're on. Ironman, Stranded and Bingo get answers without the Bazaar and Auction House, "
                         + "with everything there is to gather yourself. Add \"on ironman\" or \"on a normal profile\" to a question to ask about the other kind."),
                 new Setting.Note("Where prices come from", () -> "The Bazaar and NPC prices are Hypixel's own. Auction prices are from SkyCofl, sky.coflnet.com. "
-                        + "They're looked up only when you ask, and your question never leaves your game.")));
+                        + "They're looked up only when you ask, by the item's name.")));
     }
 
     public static boolean enabled() { return enabled; }
+
+    static boolean wiki() { return wiki; }
 
     public static void init() { FortuneSeen.init(); }
 

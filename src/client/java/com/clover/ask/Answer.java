@@ -37,6 +37,8 @@ public final class Answer {
     public final List<Act> acts = new ArrayList<>();
     /** Prices are on their way, and the answer is worked out again when they come. */
     public boolean waiting;
+    /** The wiki is being read, and what it says is added when it comes. */
+    public boolean reading;
     /** Whether another kind of profile would get another answer. */
     boolean depends;
     /** False when the question was not understood. */

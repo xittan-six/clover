@@ -281,6 +281,18 @@ final class PaintEditor {
         return img.argb[y * img.w + x];
     }
 
+    /** A whole new picture in place of the texture. {@code again} is the same one made another way, which is no step to undo. */
+    void picture(int[] argb, int side, boolean again) {
+        if (!again) snapshot();
+        img = new Paint.Image(side, side, 1, argb, 1);
+        painting = false;
+        scope = Scope.NONE;
+        selection = Set.of();
+        refresh();
+        dirty = true;
+        cleared = false;
+    }
+
     /** Back to the item's own texture. */
     void clear() {
         snapshot();

@@ -109,7 +109,7 @@ public final class CustomizeScreen extends Screen {
     private final Picker picker = new Picker();
     private final Field dyeName;
     private Dyes.Dye dye;
-    private float listScroll, dyeScroll;
+    private float listScroll, dyeScroll, itemScroll;
     private int stop;                              // the flow stop the picker edits
     private int dragStop = -1;
     private boolean draggingSpeed, draggingPicker;
@@ -259,7 +259,14 @@ public final class CustomizeScreen extends Screen {
             dyeScroll = Math.max(0, Math.min(dyeScroll, coloursY() + coloursH() - ry - rh));
             ry -= Math.round(dyeScroll);
         }
+        // So is the Item column with a texture open.
+        if (tab == Tab.ITEM && hasItem) {
+            itemScroll = Math.max(0, Math.min(itemScroll, itemMax()));
+            ry -= Math.round(itemScroll);
+        }
     }
+
+    private int itemMax() { return Math.max(0, glintY() + GLINT_H - ry - rh); }
 
     private int footerY() { return py + ph - FOOTER + 9; }
 
@@ -289,12 +296,16 @@ public final class CustomizeScreen extends Screen {
             default -> {
                 drawStage(g, mx, my);
                 g.nextStratum();
-                g.enableScissor(rx - 4, ry - 2, rx + rw + 4, ry + rh + 2);
+                g.enableScissor(rx - 4, sy - 2, rx + rw + 4, sy + rh + 2);
                 try {
                     if (hasItem && tab == Tab.SKINS) drawSkinsTab(g, mx, my);
                     else if (hasItem) drawItemTab(g, mx, my);
                 } finally {
                     g.disableScissor();
+                }
+                if (tab == Tab.ITEM && hasItem) {
+                    int max = Math.round(itemScroll) + Math.max(0, glintY() + GLINT_H - sy - rh);
+                    if (max > 0) Draw.scrollbar(g, rx + rw + 3, sy, rh, max, Math.round(itemScroll), 0);
                 }
             }
         }
@@ -431,6 +442,7 @@ public final class CustomizeScreen extends Screen {
             else if (colourName(st, 1) != null) pills.add(colourName(st, 1) + " glint");
             else if (st.glint == Customize.Glint.ON) pills.add("Glint");
         }
+        if (st == null && !comparing && paint != null && paint.dirty) pills.add("Repainted");
         int total = 0;
         for (String p : pills) total += font.width(p) + 14;
         total -= pills.isEmpty() ? 0 : 4;
@@ -606,7 +618,7 @@ public final class CustomizeScreen extends Screen {
         segmented(g, "target", rx + rw - 10 - 170, y + 6, 170, 16, new String[]{"Texture", "Leather", "Glint"},
                 texture ? 0 : colourTarget + 1, (paintable() ? 1 : 0) | (dyeable() ? 2 : 0) | 4, mx, my);
         if (texture && paint != null) {
-            if (paint.dirty) Draw.text(g, font, "Edited", rx + 20 + font.width("Colour"), y + 9, Theme.accent());
+            button(g, "picture", "Picture", pictureX(), y + 6, PICTURE_W, 16, !reading, mx, my);
             drawTexture(g, mx, my);
         } else {
         int hovered = chipAt(mx, my);
@@ -748,6 +760,7 @@ public final class CustomizeScreen extends Screen {
         for (int i = 0; i < FORMAT_LABELS.length; i++) {
             if (over(fx + i * 16, cy - 2, 14, 13, mx, my)) { focusName(); name.insert("&" + FORMAT_CODES.charAt(i)); return true; }
         }
+        if (texture && paint != null && over(pictureX(), colourY() + 6, PICTURE_W, 16, mx, my)) { pickPicture(); return true; }
         int ct = segmentAt(rx + rw - 10 - 170, colourY() + 6, 170, 16, 3, mx, my);
         if (ct >= 0) {
             if (ct == 0) {
@@ -1387,10 +1400,113 @@ public final class CustomizeScreen extends Screen {
     private int partRows() { return (TEX_GRID - ROW - 4) / ROW; }
     private int maxPartScroll() { return Math.max(0, paint.parts.size() - partRows()); }
     /** The picker and the tools, under the grid and the list. */
-    private int texPickerY() { return texGridY() + TEX_GRID + 8; }
+    private int texPickerY() { return texGridY() + TEX_GRID + 8 + (picture == null ? 0 : 22); }
     private int toolsX() { return rx + 10 + Picker.W + 12; }
-    private int textureH() { return 28 + TEX_GRID + 8 + Picker.H + 10; }
+    private int textureH() { return texPickerY() - colourY() + Picker.H + 10; }
     private int partScroll;
+
+    // A picture made into the texture.
+
+    private static final int PICTURE_W = 50;
+    private static final int[] COLOURS = {8, 16, 32, 256};
+    /** The last picture put on this item, so how it is made can be changed. */
+    private PixelPicture picture;
+    private boolean pictureCut, pictureFill, reading;
+    /** Nothing was changed by hand since the picture was made, so making it again loses nothing. */
+    private boolean pictureFresh;
+    private int pictureColours = 1;
+
+    private int pictureX() { return rx + rw - 10 - 170 - 6 - PICTURE_W; }
+
+    private void pickPicture() {
+        com.clover.hud.Gifs.pick("Pictures", "png;jpg;jpeg;bmp;gif", false, files -> minecraft.execute(() -> { if (!files.isEmpty()) pictureFile(files.getFirst()); }),
+                () -> note("Drop a picture here instead"));
+    }
+
+    private void pictureFile(java.nio.file.Path file) {
+        read(() -> {
+            if (java.nio.file.Files.size(file) > 40L << 20) throw new java.io.IOException("too big");
+            return java.nio.file.Files.readAllBytes(file);
+        });
+    }
+
+    private interface Bytes { byte[] get() throws java.io.IOException; }
+
+    /** Reads a picture away from the game's own thread, since a photo takes a moment. */
+    private void read(Bytes from) {
+        if (reading) return;
+        if (!paintable()) {
+            note("This item can't be repainted");
+            return;
+        }
+        reading = true;
+        note("Reading the picture");
+        java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            try {
+                byte[] bytes = from.get();
+                if (bytes.length > 6 && bytes[0] == 'G' && bytes[1] == 'I' && bytes[2] == 'F') {
+                    var gif = new com.clover.hud.GifDecoder(bytes);
+                    return new PixelPicture(gif.next(), gif.width, gif.height);
+                }
+                var still = com.clover.hud.Pictures.still(bytes);
+                return new PixelPicture(still.argb(), still.w(), still.h());
+            } catch (Exception | OutOfMemoryError e) {
+                return null;
+            }
+        }).thenAccept(made -> minecraft.execute(() -> {
+            reading = false;
+            if (minecraft.gui.screen() == this) usePicture(made);
+        }));
+    }
+
+    private void usePicture(PixelPicture made) {
+        if (made == null) {
+            note("Clover can't read that picture");
+            return;
+        }
+        if (!paintable()) return;
+        picture = made;
+        pictureCut = made.cuttable;
+        // A drawing on nothing is fitted in whole, and a photo covers the square.
+        pictureFill = !made.clear(true);
+        if (tab != Tab.ITEM) tab(Tab.ITEM);
+        texture = lastTexture = true;
+        pictureFresh = false;
+        makePicture();
+        note("Picture added");
+    }
+
+    private void makePicture() {
+        paint.picture(picture.make(pictureCut, pictureFill, COLOURS[pictureColours]), PixelPicture.SIDE, pictureFresh);
+        pictureFresh = true;
+        bindPaintPicker();
+        pop.set(1.07f);
+    }
+
+    private void drawPictureRow(GuiGraphicsExtractor g, int mx, int my) {
+        int y = texGridY() + TEX_GRID + 7, w = (rw - 28) / 3;
+        toggleButton(g, "picCut", "No background", rx + 10, y, w, 16, pictureCut, picture.cuttable, mx, my);
+        toggleButton(g, "picFill", "Fill square", rx + 14 + w, y, w, 16, pictureFill, true, mx, my);
+        button(g, "picColours", COLOURS[pictureColours] > 64 ? "All colours" : COLOURS[pictureColours] + " colours", rx + 18 + w * 2, y, w, 16, true, mx, my);
+    }
+
+    private boolean clickPictureRow(int mx, int my) {
+        int y = texGridY() + TEX_GRID + 7, w = (rw - 28) / 3;
+        if (over(rx + 10, y, w, 16, mx, my)) {
+            if (!picture.cuttable) { note("No plain background to cut"); return true; }
+            pictureCut = !pictureCut;
+            pictureFill = !picture.clear(pictureCut);
+        } else if (over(rx + 14 + w, y, w, 16, mx, my)) pictureFill = !pictureFill;
+        else if (over(rx + 18 + w * 2, y, w, 16, mx, my)) pictureColours = (pictureColours + 1) % COLOURS.length;
+        else return false;
+        makePicture();
+        return true;
+    }
+
+    @Override
+    public void onFilesDrop(List<java.nio.file.Path> files) {
+        if (hasItem && !files.isEmpty()) pictureFile(files.getFirst());
+    }
 
     private void bindPaintPicker() {
         if (paint == null) return;
@@ -1463,6 +1579,7 @@ public final class CustomizeScreen extends Screen {
         if (maxPartScroll() > 0)
             Draw.scrollbar(g, x0 + w + 3, y0 + ROW, partRows() * ROW, maxPartScroll() * ROW, partScroll * ROW, 0);
 
+        if (picture != null) drawPictureRow(g, mx, my);
         // The picker steers the selection (or is the pencil's colour), and the tools beside it.
         int py0 = texPickerY();
         picker.at(rx + 10, py0);
@@ -1476,13 +1593,15 @@ public final class CustomizeScreen extends Screen {
         button(g, "paintReset", "Original", tx, py0 + 40, tw, 16, true, mx, my);
         String hint = paint.painting ? "Click to paint, right-click to copy, middle-click to erase"
                 : onGrid ? "Click: that colour. Shift: its part. Middle: erase" : "Shading is kept when you recolour";
-        List<String> lines = Draw.wrap(font, hint, tw, 2);
+        List<String> lines = tw < 80 ? List.of() : Draw.wrap(font, hint, tw, 2);
         for (int i = 0; i < lines.size(); i++) Draw.text(g, font, lines.get(i), tx, py0 + 62 + i * 10, Theme.dim());
     }
 
     private boolean clickTexture(int mx, int my, int button, boolean shift) {
+        if (picture != null && clickPictureRow(mx, my)) return true;
         int cell = texCell(), gx = texGx(), gy = texGy();
         if (over(gx, gy, cell * paint.img.w, cell * paint.img.h, mx, my)) {
+            if (paint.painting) pictureFresh = false;
             int x = (mx - gx) / cell, y = (my - gy) / cell;
             int c = paint.pixel(x, y);
             boolean solid = ((c >>> 24) & 255) >= 16;
@@ -1521,6 +1640,7 @@ public final class CustomizeScreen extends Screen {
         int py0 = texPickerY();
         picker.at(rx + 10, py0);
         if ((paint.painting || paint.scope != PaintEditor.Scope.NONE) && picker.click(mx, my)) {
+            pictureFresh = false;
             if (!paint.painting) paint.snapshot();
             draggingPicker = picker.dragging();
             return true;
@@ -1532,11 +1652,13 @@ public final class CustomizeScreen extends Screen {
             return true;
         }
         if (over(tx, py0 + 20, tw, 16, mx, my)) {
+            pictureFresh = false;
             paint.undo();
             bindPaintPicker();
             return true;
         }
         if (over(tx, py0 + 40, tw, 16, mx, my)) {
+            picture = null;
             paint.clear();
             bindPaintPicker();
             note("Back to the original texture");
@@ -2838,7 +2960,10 @@ public final class CustomizeScreen extends Screen {
         if (!hasItem) return;
         savePaint();
         LookCopy c = LookCopy.of(item);
-        if (c != null) LookCopy.held = c;
+        if (c != null) {
+            LookCopy.held = c;
+            minecraft.keyboardHandler.setClipboard("Clover look: " + c.from());
+        }
         note(c == null ? "Nothing to copy yet" : "Look copied");
     }
 
@@ -2857,6 +2982,7 @@ public final class CustomizeScreen extends Screen {
         }
         // The tabs read the item again: its texture, colours and rune are all new.
         paint = null;
+        picture = null;
         paintTried = false;
         if (paintable()) bindPaintPicker(); else texture = false;
         if (!dyeable() && colourTarget == 0) colourTarget = 1;
@@ -2928,7 +3054,7 @@ public final class CustomizeScreen extends Screen {
                     Customize.reset(item);
                     name.set("");
                     syncHex();
-                    if (paint != null) { paint.img = paint.original.copy(); paint.refresh(); paint.dirty = false; }
+                    if (paint != null) { paint.img = paint.original.copy(); paint.refresh(); paint.dirty = false; picture = null; }
                 }
                 return true;
             }
@@ -2949,7 +3075,7 @@ public final class CustomizeScreen extends Screen {
         } else if (hasItem) {
             int view = slot == null ? -1 : segmentAt(sx + sw - 8 - 96, sy + 7, 96, 16, 2, mx, my);
             if (button == InputConstants.MOUSE_BUTTON_LEFT && view >= 0) { onYou = view == 1; return true; }
-            if (over(rx - 4, ry - 2, rw + 8, rh + 4, mx, my)
+            if (over(rx - 4, sy - 2, rw + 8, rh + 4, mx, my)
                     && (tab == Tab.SKINS ? clickSkinsTab(mx, my, button) : clickItemTab(mx, my, button))) return true;
             if (button == InputConstants.MOUSE_BUTTON_LEFT && over(sx, sy, sw, sh, mx, my)) { comparing = true; return true; }
         }
@@ -3062,12 +3188,16 @@ public final class CustomizeScreen extends Screen {
             lookScroll = Math.max(0, Math.min(maxLookScroll(), lookScroll - (float) Math.signum(scrollY) * CELL * 2));
             return true;
         }
-        if (tab == Tab.ITEM && texture && paint != null && over(partsX(), texGridY(), partsW() + 6, TEX_GRID, mx, my)) {
+        if (tab == Tab.ITEM && texture && paint != null && maxPartScroll() > 0 && over(partsX(), texGridY(), partsW() + 6, TEX_GRID, mx, my)) {
             partScroll = Math.max(0, Math.min(maxPartScroll(), partScroll - (int) Math.signum(scrollY)));
             return true;
         }
-        if (tab == Tab.ITEM && over(rx, colourY(), rw, colourH(), mx, my)) {
+        if (tab == Tab.ITEM && !texture && maxChipScroll() > 0 && over(rx, colourY(), rw, colourH(), mx, my)) {
             chipScroll = Math.max(0, Math.min(maxChipScroll(), chipScroll - (float) Math.signum(scrollY)));
+            return true;
+        }
+        if (tab == Tab.ITEM && over(rx, sy, rw, sh, mx, my)) {
+            itemScroll = Math.max(0, itemScroll - (float) scrollY * ROW_H);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
@@ -3094,6 +3224,7 @@ public final class CustomizeScreen extends Screen {
     public boolean keyPressed(KeyEvent event) {
         if ((tab == Tab.DYES || tab == Tab.NAME || tab == Tab.ITEM && texture) && picker.keyPressed(event.key())) return true;
         if (tab == Tab.ITEM && texture && paint != null && event.hasControlDown() && event.key() == InputConstants.KEY_Z) {
+            pictureFresh = false;
             paint.undo();
             bindPaintPicker();
             return true;
@@ -3110,7 +3241,13 @@ public final class CustomizeScreen extends Screen {
             return true;
         }
         if (resets() && event.isCopy()) { copyLook(); return true; }
-        if (resets() && event.isPaste()) { pasteLook(); return true; }
+        if (resets() && event.isPaste()) {
+            // Copying a look takes a copied picture's place, so whichever was copied last is pasted.
+            byte[] copied = hasItem ? com.clover.chat.Picture.copied() : null;
+            if (copied != null) read(() -> copied);
+            else pasteLook();
+            return true;
+        }
         if ((tab == Tab.DYES || tab == Tab.NAME) && event.isPaste()) { paste(); return true; }
         return super.keyPressed(event);
     }

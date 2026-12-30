@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 
 /**
  * Answers a question about SkyBlock from what Clover knows: recipes, shops, drops, today's prices and
- * how farming works. Nothing typed here is sent anywhere. Only prices are looked up.
+ * how farming works. Only prices are looked up. {@link Wiki} adds what the wiki says.
  */
 public final class Ask {
 
