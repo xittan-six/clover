@@ -80,7 +80,7 @@ final class MenuIcons {
             case "visual.gifs" -> SPARKLES;
             case "hud.armor", "visual.rarity", "inventory.armorHex" -> SHIRT;
             case "hud.pet" -> FLAME;
-            case "hud.cooldowns", "mining.king" -> CLOCK;
+            case "hud.cooldowns", "hud.darkAuction", "mining.king" -> CLOCK;
             case "hud.inventoryPreview", "visual.fullbright", "visual.noFog", "mining.raffle" -> EYE;
             case "qol.commands", "inventory.slotLock", "inventory.keyProfiles" -> KEYBOARD;
             case "visual.camera", "visual.etherwarp" -> CROSSHAIR;
