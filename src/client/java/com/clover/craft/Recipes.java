@@ -144,7 +144,8 @@ public final class Recipes {
             for (int i = 1; i < a.size(); i++) {
                 String part = a.get(i).getAsString();
                 if (part.startsWith("r:")) needs = part.substring(2);
-                else look.add(part);
+                // Some lists still call music discs by the name they had before Minecraft 1.13.
+                else look.add(look.isEmpty() && part.startsWith("record_") ? "music_disc_" + part.substring(7) : part);
             }
             String name = a.get(0).getAsString();
             ITEMS.putIfAbsent(e.getKey(), new Entry(e.getKey(), name, bareCase(name), needs, List.copyOf(look)));
