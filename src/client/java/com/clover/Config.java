@@ -68,6 +68,7 @@ public final class Config {
         com.clover.ui.KeyProfiles.load(p);
         com.clover.qol.CommandBinds.load(p);
         com.clover.hud.ChatAlerts.load(p);
+        com.clover.ask.AskClover.load(p);
         for (String id : com.clover.hud.HudLayout.ids()) {
             String ss = p.getProperty("hud." + id + ".scale");
             if (ss != null) {
@@ -166,6 +167,7 @@ public final class Config {
         com.clover.ui.KeyProfiles.save(p);
         com.clover.qol.CommandBinds.save(p);
         com.clover.hud.ChatAlerts.save(p);
+        com.clover.ask.AskClover.save(p);
         com.clover.hud.HudLayout.saveExtras(p);
         com.clover.hud.HudLayout.scales().forEach((id, s) -> p.setProperty("hud." + id + ".scale", String.valueOf(s)));
         for (String id : com.clover.hud.HudLayout.ids()) {
