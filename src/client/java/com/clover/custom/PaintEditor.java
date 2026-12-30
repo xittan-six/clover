@@ -52,7 +52,11 @@ final class PaintEditor {
     Set<Integer> selection = Set.of();
     private Paint.Image base;
     private int reference, target;
-    private final Deque<Paint.Image> undo = new ArrayDeque<>();
+    /** How the texture was turned since it was opened or a picture was put on: mirrored first, then quarter turns to the right. */
+    private boolean mirrored;
+    private int turns;
+    private record Step(Paint.Image img, boolean mirrored, int turns) { }
+    private final Deque<Step> undo = new ArrayDeque<>();
 
     PaintEditor(Paint.Image start, Paint.Image original) {
         this.original = original;
@@ -174,7 +178,7 @@ final class PaintEditor {
 
     /** Call before an edit begins (a press, not every drag step), so Undo steps back one action. */
     void snapshot() {
-        undo.push(img.copy());
+        undo.push(new Step(img.copy(), mirrored, turns));
         while (undo.size() > UNDO) undo.removeLast();
     }
 
@@ -184,7 +188,10 @@ final class PaintEditor {
 
     void undo() {
         if (undo.isEmpty()) return;
-        img = undo.pop();
+        Step back = undo.pop();
+        img = back.img();
+        mirrored = back.mirrored();
+        turns = back.turns();
         dirty = true;
         cleared = false;
         refresh();
@@ -283,8 +290,15 @@ final class PaintEditor {
 
     /** A whole new picture in place of the texture. {@code again} is the same one made another way, which is no step to undo. */
     void picture(int[] argb, int side, boolean again) {
-        if (!again) snapshot();
+        if (!again) {
+            snapshot();
+            mirrored = false;
+            turns = 0;
+        }
         img = new Paint.Image(side, side, 1, argb, 1);
+        // Made again, it stays the way round it was put.
+        if (mirrored) img = turned(img, Turn.SIDEWAYS);
+        for (int i = 0; i < turns; i++) img = turned(img, Turn.RIGHT);
         painting = false;
         scope = Scope.NONE;
         selection = Set.of();
@@ -293,9 +307,42 @@ final class PaintEditor {
         cleared = false;
     }
 
+    enum Turn { LEFT, RIGHT, SIDEWAYS, OVER }
+
+    /** The whole texture a quarter turn round, or mirrored, in every frame. False when it isn't square, so it can't turn. */
+    boolean turn(Turn how) {
+        boolean quarter = how == Turn.LEFT || how == Turn.RIGHT;
+        if (quarter && img.w != img.h) return false;
+        snapshot();
+        img = turned(img, how);
+        if (quarter) turns = (turns + (how == Turn.RIGHT ? 1 : 3)) % 4;
+        else {
+            turns = ((how == Turn.OVER ? 2 : 0) + 4 - turns) % 4;
+            mirrored = !mirrored;
+        }
+        // The colours are the same ones, so what was selected still is.
+        if (scope != Scope.NONE) base = img.copy();
+        dirty = true;
+        cleared = false;
+        return true;
+    }
+
+    private static Paint.Image turned(Paint.Image from, Turn how) {
+        Paint.Image to = from.copy();
+        int w = from.w, h = from.h;
+        for (int f = 0; f < from.frames; f++) for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            int sx = switch (how) { case LEFT -> w - 1 - y; case RIGHT -> y; case SIDEWAYS -> w - 1 - x; case OVER -> x; };
+            int sy = switch (how) { case LEFT -> x; case RIGHT -> h - 1 - x; case SIDEWAYS -> y; case OVER -> h - 1 - y; };
+            to.argb[(f * h + y) * w + x] = from.argb[(f * h + sy) * w + sx];
+        }
+        return to;
+    }
+
     /** Back to the item's own texture. */
     void clear() {
         snapshot();
+        mirrored = false;
+        turns = 0;
         img = original.copy();
         scope = Scope.NONE;
         selection = Set.of();

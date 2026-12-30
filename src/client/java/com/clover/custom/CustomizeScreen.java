@@ -614,8 +614,8 @@ public final class CustomizeScreen extends Screen {
         // Colour: one click on a chip. Making colours is the Dyes tab's job.
         y = colourY();
         g.nextStratum();
-        section(g, rx, y, rw, colourH(), "Colour");
-        segmented(g, "target", rx + rw - 10 - 170, y + 6, 170, 16, new String[]{"Texture", "Leather", "Glint"},
+        section(g, rx, y, rw, colourH(), texture && paint != null && pictureX() < rx + 16 + font.width("Colour") ? "" : "Colour");
+        segmented(g, "target", rx + rw - 10 - targetW(), y + 6, targetW(), 16, new String[]{"Texture", "Leather", "Glint"},
                 texture ? 0 : colourTarget + 1, (paintable() ? 1 : 0) | (dyeable() ? 2 : 0) | 4, mx, my);
         if (texture && paint != null) {
             button(g, "picture", "Picture", pictureX(), y + 6, PICTURE_W, 16, !reading, mx, my);
@@ -761,7 +761,7 @@ public final class CustomizeScreen extends Screen {
             if (over(fx + i * 16, cy - 2, 14, 13, mx, my)) { focusName(); name.insert("&" + FORMAT_CODES.charAt(i)); return true; }
         }
         if (texture && paint != null && over(pictureX(), colourY() + 6, PICTURE_W, 16, mx, my)) { pickPicture(); return true; }
-        int ct = segmentAt(rx + rw - 10 - 170, colourY() + 6, 170, 16, 3, mx, my);
+        int ct = segmentAt(rx + rw - 10 - targetW(), colourY() + 6, targetW(), 16, 3, mx, my);
         if (ct >= 0) {
             if (ct == 0) {
                 if (!paintable()) return true;
@@ -1400,7 +1400,10 @@ public final class CustomizeScreen extends Screen {
     private int partRows() { return (TEX_GRID - ROW - 4) / ROW; }
     private int maxPartScroll() { return Math.max(0, paint.parts.size() - partRows()); }
     /** The picker and the tools, under the grid and the list. */
-    private int texPickerY() { return texGridY() + TEX_GRID + 8 + (picture == null ? 0 : 22); }
+    private int texPickerY() { return turnY() + 21 + (picture == null ? 0 : 20); }
+    /** Rotate and flip, under the grid; a picture's own choices come below them. */
+    private int turnY() { return texGridY() + TEX_GRID + 7; }
+    private int turnW() { return (rw - 32) / 4; }
     private int toolsX() { return rx + 10 + Picker.W + 12; }
     private int textureH() { return texPickerY() - colourY() + Picker.H + 10; }
     private int partScroll;
@@ -1416,7 +1419,9 @@ public final class CustomizeScreen extends Screen {
     private boolean pictureFresh;
     private int pictureColours = 1;
 
-    private int pictureX() { return rx + rw - 10 - 170 - 6 - PICTURE_W; }
+    private int pictureX() { return rx + rw - 10 - targetW() - 6 - PICTURE_W; }
+    /** Texture, Leather and Glint, giving way to Picture on a narrow window. */
+    private int targetW() { return Math.min(170, rw - 26 - PICTURE_W); }
 
     private void pickPicture() {
         com.clover.hud.Gifs.pick("Pictures", "png;jpg;jpeg;bmp;gif", false, files -> minecraft.execute(() -> { if (!files.isEmpty()) pictureFile(files.getFirst()); }),
@@ -1484,14 +1489,33 @@ public final class CustomizeScreen extends Screen {
     }
 
     private void drawPictureRow(GuiGraphicsExtractor g, int mx, int my) {
-        int y = texGridY() + TEX_GRID + 7, w = (rw - 28) / 3;
+        int y = turnY() + 20, w = (rw - 28) / 3;
         toggleButton(g, "picCut", "No background", rx + 10, y, w, 16, pictureCut, picture.cuttable, mx, my);
         toggleButton(g, "picFill", "Fill square", rx + 14 + w, y, w, 16, pictureFill, true, mx, my);
         button(g, "picColours", COLOURS[pictureColours] > 64 ? "All colours" : COLOURS[pictureColours] + " colours", rx + 18 + w * 2, y, w, 16, true, mx, my);
     }
 
+    private void drawTurns(GuiGraphicsExtractor g, int mx, int my) {
+        int w = turnW();
+        String[][] names = {{"Rotate left", "Rotate right", "Flip sideways", "Flip upside down"},
+                {"Turn left", "Turn right", "Flip across", "Flip over"}, {"Left", "Right", "Across", "Over"}};
+        int pick = 0;
+        while (pick < 2 && java.util.Arrays.stream(names[pick]).anyMatch(s -> font.width(s) > w - 6)) pick++;
+        for (int i = 0; i < 4; i++) button(g, "turn" + i, names[pick][i], rx + 10 + i * (w + 4), turnY(), w, 16, true, mx, my);
+    }
+
+    private boolean clickTurns(int mx, int my) {
+        for (int i = 0; i < 4; i++) {
+            if (!over(rx + 10 + i * (turnW() + 4), turnY(), turnW(), 16, mx, my)) continue;
+            if (!paint.turn(PaintEditor.Turn.values()[i])) note("This texture isn't square, so it can only flip");
+            else pop.set(1.07f);
+            return true;
+        }
+        return false;
+    }
+
     private boolean clickPictureRow(int mx, int my) {
-        int y = texGridY() + TEX_GRID + 7, w = (rw - 28) / 3;
+        int y = turnY() + 20, w = (rw - 28) / 3;
         if (over(rx + 10, y, w, 16, mx, my)) {
             if (!picture.cuttable) { note("No plain background to cut"); return true; }
             pictureCut = !pictureCut;
@@ -1550,7 +1574,7 @@ public final class CustomizeScreen extends Screen {
         if (allOn) Draw.roundedRing(g, x0, y0, w, ROW - 2, 5, Theme.accent());
         Draw.text(g, font, "Everything", x0 + 6, y0 + 4, allOn ? Theme.text() : Theme.muted());
         int sx0 = x0 + w - 6;
-        for (int i = Math.min(paint.parts.size(), 8) - 1; i >= 0; i--) {
+        for (int i = Math.min(paint.parts.size(), Math.max(0, Math.min(8, (w - 18 - font.width("Everything")) / 10))) - 1; i >= 0; i--) {
             sx0 -= 10;
             List<Integer> sh = paint.parts.get(i).shades();
             Draw.roundedRect(g, sx0, y0 + 4, 8, 8, 2, sh.get(sh.size() / 2));
@@ -1579,6 +1603,7 @@ public final class CustomizeScreen extends Screen {
         if (maxPartScroll() > 0)
             Draw.scrollbar(g, x0 + w + 3, y0 + ROW, partRows() * ROW, maxPartScroll() * ROW, partScroll * ROW, 0);
 
+        drawTurns(g, mx, my);
         if (picture != null) drawPictureRow(g, mx, my);
         // The picker steers the selection (or is the pencil's colour), and the tools beside it.
         int py0 = texPickerY();
@@ -1598,7 +1623,7 @@ public final class CustomizeScreen extends Screen {
     }
 
     private boolean clickTexture(int mx, int my, int button, boolean shift) {
-        if (picture != null && clickPictureRow(mx, my)) return true;
+        if (clickTurns(mx, my) || picture != null && clickPictureRow(mx, my)) return true;
         int cell = texCell(), gx = texGx(), gy = texGy();
         if (over(gx, gy, cell * paint.img.w, cell * paint.img.h, mx, my)) {
             if (paint.painting) pictureFresh = false;

@@ -28,7 +28,8 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
-            new Release("v0.21.1", "Room to read", List.of(
+            new Release("v0.21.1", "Rotate, flip and room to read", List.of(
+                    "Rotate and flip an item's texture in the customizer, under Texture",
                     "What's new scrolls, so every note shows in full",
                     "Scroll along the versions, or use the arrows, to read back to the very first one",
                     "The Rift tab has a rift of its own")),
