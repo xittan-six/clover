@@ -49,15 +49,23 @@ final class Sources {
             + ".*Minos Inquisitor|.*King Minos|.*Manticore|.*Sphinx|Millennia-Aged Blaze|Broodmother|Ashfang|Bladesoul|Barbarian Duke X|Mage Outlaw|Magma Boss|Queen Ant|Bat Piñata|Giant Isopod";
 
     /** Roughly how long one takes to find and kill, only to tell a quick way from a slow one. */
-    private static int seconds(String mob) {
+    private static int seconds(String mob) { return SECONDS.computeIfAbsent(mob, Sources::guess); }
+
+    /** Asked for thousands of times when drops are put in order, for the same few hundred names. */
+    private static final Map<String, Integer> SECONDS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.regex.Pattern BOSSES = java.util.regex.Pattern.compile("Bonzo|Scarf|The Professor|Thorn|Livid|Sadan|Necron"),
+            SLAYERS = java.util.regex.Pattern.compile("(Revenant Horror|Tarantula Broodfather|Sven Packmaster|Voidgloom Seraph|Inferno Demonlord|Riftstalker Bloodfiend) .*"),
+            SELDOM = java.util.regex.Pattern.compile(RARE + "|Arachne"), MINUTE = java.util.regex.Pattern.compile(SEA + "|Bat|(Blessed|Stalwart|Venerable|Exalted|Empyrean) .*");
+
+    private static int guess(String mob) {
         if (mob.contains("Master Mode")) return 900;
-        if (mob.matches("Bonzo|Scarf|The Professor|Thorn|Livid|Sadan|Necron")) return 420;
-        if (mob.matches("(Revenant Horror|Tarantula Broodfather|Sven Packmaster|Voidgloom Seraph|Inferno Demonlord|Riftstalker Bloodfiend) .*")) return 100;
+        if (BOSSES.matcher(mob).matches()) return 420;
+        if (SLAYERS.matcher(mob).matches()) return 100;
         // A dragon is one of seven by chance, and the Superior one far less often than the others.
         if (mob.endsWith(" Ender Dragon")) return mob.startsWith("Superior") ? 36_000 : 5400;
-        if (mob.matches(RARE + "|Arachne")) return 600;
+        if (SELDOM.matcher(mob).matches()) return 600;
         if (mob.equals("Arachne's Keeper") || mob.endsWith(" Gift")) return 120;
-        if (mob.matches(SEA) || mob.matches("Bat|(Blessed|Stalwart|Venerable|Exalted|Empyrean) .*")) return 60;
+        if (MINUTE.matcher(mob).matches()) return 60;
         return 10;
     }
 

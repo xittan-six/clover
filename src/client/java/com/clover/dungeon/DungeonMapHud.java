@@ -291,6 +291,22 @@ public final class DungeonMapHud {
 
     /** What each number is called, and what it is. */
     private static List<String[]> stats(boolean made, Layout all) {
+        String chosen = score + "|" + secretCount + "|" + cryptCount + "|" + deathCount + "|" + unfound + "|" + DungeonScore.total();
+        if (made || SkyBlock.tab() != statsOf || all != statsIn || !chosen.equals(statsFor)) {
+            statsOf = made ? null : SkyBlock.tab();
+            statsIn = all;
+            statsFor = chosen;
+            stats = count(made, all);
+        }
+        return stats;
+    }
+
+    private static List<String[]> stats = List.of();
+    private static List<String> statsOf;
+    private static Layout statsIn;
+    private static String statsFor = "";
+
+    private static List<String[]> count(boolean made, Layout all) {
         List<String[]> out = new ArrayList<>();
         List<String> tab = SkyBlock.tab();
         if (score) out.add(new String[]{"Score", made ? "120" : String.valueOf(DungeonScore.total())});
@@ -393,35 +409,49 @@ public final class DungeonMapHud {
         write(g, name, under, x, y, w, h, Setting.Color.live(dyed ? marked : nameColour), r.seen);
     }
 
-    private record Lines(List<String> lines, int pixels) { }
-    private static final Map<String, Lines> FITTED = new HashMap<>();
+    private record Lines(List<net.minecraft.util.FormattedCharSequence> lines, float[] widths, int pixels) {
+        static Lines of(List<String> lines, Font f, int pixels) {
+            float[] widths = new float[lines.size()];
+            for (int i = 0; i < widths.length; i++) widths[i] = f.width(lines.get(i));
+            return new Lines(lines.stream().map(Draw::ordered).toList(), widths, pixels);
+        }
+    }
+    private record Fit(String letters, String name, String under, int w, int h, int most, int gap, float pixels) { }
+    private static final Map<Fit, Lines> FITTED = new HashMap<>();
 
     /** Words over as many lines as makes them largest. Letters are only smooth at whole screen pixels, so only those sizes are used. */
     private static Lines fitted(String name, String under, int w, int h, int most) {
-        return FITTED.computeIfAbsent(com.clover.ui.TextAreas.key(CloverFont.get()) + name + "|" + under + "|" + w + "|" + h + "|" + most + "|" + pixels(), key -> {
+        Fit key = new Fit(com.clover.ui.TextAreas.key(CloverFont.get()), name, under, w, h, most, gap(), pixels());
+        Lines l = FITTED.get(key);
+        if (l == null) {
             if (FITTED.size() > 400) FITTED.clear();
-            float scale = pixels();
-            // Below half of the game's size nobody can read it: then it may stand over the edge a little.
-            int least = Math.min(most, Math.max(2, Math.round(scale / 2))), over = Math.max(2, gap() * 2 - 2);
-            String[] words = name.isEmpty() ? new String[0] : name.split(" ");
-            for (int px = most; ; px--) {
-                Font f = CloverFont.at(px);
-                int room = (int) ((w + over) * scale / px), deep = (int) ((h - 1) * scale / px);
-                List<String> lines = new ArrayList<>();
-                boolean fits = true;
-                for (String word : words) {
-                    String last = lines.isEmpty() ? null : lines.getLast();
-                    if (last != null && f.width(last + " " + word) <= room) lines.set(lines.size() - 1, last + " " + word);
-                    else lines.add(word);
-                    fits &= f.width(word) <= room;
-                }
-                if (!under.isEmpty()) lines.add(under);
-                if (px <= least || fits && lines.size() * 9 <= deep) {
-                    if (!fits) lines.replaceAll(l -> Draw.fit(f, l, room));
-                    return new Lines(lines, px);
-                }
+            FITTED.put(key, l = fit(name, under, w, h, most));
+        }
+        return l;
+    }
+
+    private static Lines fit(String name, String under, int w, int h, int most) {
+        float scale = pixels();
+        // Below half of the game's size nobody can read it: then it may stand over the edge a little.
+        int least = Math.min(most, Math.max(2, Math.round(scale / 2))), over = Math.max(2, gap() * 2 - 2);
+        String[] words = name.isEmpty() ? new String[0] : name.split(" ");
+        for (int px = most; ; px--) {
+            Font f = CloverFont.at(px);
+            int room = (int) ((w + over) * scale / px), deep = (int) ((h - 1) * scale / px);
+            List<String> lines = new ArrayList<>();
+            boolean fits = true;
+            for (String word : words) {
+                String last = lines.isEmpty() ? null : lines.getLast();
+                if (last != null && f.width(last + " " + word) <= room) lines.set(lines.size() - 1, last + " " + word);
+                else lines.add(word);
+                fits &= f.width(word) <= room;
             }
-        });
+            if (!under.isEmpty()) lines.add(under);
+            if (px <= least || fits && lines.size() * 9 <= deep) {
+                if (!fits) lines.replaceAll(l -> Draw.fit(f, l, room));
+                return Lines.of(lines, f, px);
+            }
+        }
     }
 
     private static void write(GuiGraphicsExtractor g, String name, String under, int x, int y, int w, int h, int colour, boolean seen) {
@@ -431,12 +461,11 @@ public final class DungeonMapHud {
         Font f = CloverFont.at(l.pixels);
         var pose = g.pose();
         for (int i = 0; i < l.lines.size(); i++) {
-            String line = l.lines.get(i);
-            float tx = x + w / 2f - f.width(line) * s / 2, ty = y + h / 2f + (i - l.lines.size() / 2f) * 9 * s + s;
+            float tx = x + w / 2f - l.widths[i] * s / 2, ty = y + h / 2f + (i - l.lines.size() / 2f) * 9 * s + s;
             pose.pushMatrix();
             pose.translate(Math.round(tx * scale) / scale, Math.round(ty * scale) / scale);
             pose.scale(s, s);
-            g.text(f, line, 0, 0, Draw.faded(Draw.alpha(colour, seen ? 1f : .8f)), true);
+            g.text(f, l.lines.get(i), 0, 0, Draw.faded(Draw.alpha(colour, seen ? 1f : .8f)), true);
             pose.popMatrix();
         }
     }

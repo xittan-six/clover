@@ -35,6 +35,8 @@ public final class Hud {
                 : s / 3600 + "h " + String.format(Locale.ROOT, "%02dm", s / 60 % 60);
     }
 
+    private static final java.util.regex.Pattern ZEROS = java.util.regex.Pattern.compile("\\.?0+$");
+
     /** 950, 12.4k, 3.1m, 1.25b. */
     public static String compact(double n) {
         if (Math.abs(n) < 1_000) return String.format(Locale.ROOT, "%,.0f", n);
@@ -45,6 +47,6 @@ public final class Hud {
             unit++;
         }
         String text = String.format(Locale.ROOT, unit >= 2 ? "%.2f" : "%.1f", n);
-        return text.replaceAll("\\.?0+$", "") + units[unit];
+        return ZEROS.matcher(text).replaceAll("") + units[unit];
     }
 }

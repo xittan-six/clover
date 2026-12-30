@@ -28,6 +28,13 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.24.0", "Dark Auction timer and a faster Clover", List.of(
+                    "A timer for the next Dark Auction, with a warning 5 minutes before it and one when it opens",
+                    "Dungeon score is now added up from the run itself: rooms, puzzles, deaths, secrets, time, crypts, the Mimic and more",
+                    "Turn on Dungeon Score to see each part of it on your screen",
+                    "Big text pops up when someone picks up a Wither Key or the Blood Key",
+                    "The trail to a wither or blood door shows up right away, also before the door is on your map",
+                    "Clover is lighter: less work for menus, the scoreboard, readouts and rarity colours, and much less when the game starts")),
             new Release("v0.23.0", "A dungeon map, and text your way", List.of(
                     "A dungeon map with every room's name, drawn as soon as the dungeon has loaded",
                     "Show or hide each part of it, and set its size, colours and names, under Dungeons, Dungeon Map",

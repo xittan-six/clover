@@ -258,6 +258,11 @@ public final class Draw {
         ShapeRenderState.submit(g, ShapeRenderState.Kind.CORNERS, x, y, w, h, length, 0, colour);
     }
 
+    /** A rarity's glow and line at the foot of a slot, 18 wide and 13 high. */
+    public static void slot(GuiGraphicsExtractor g, int x, int y, int colour) {
+        ShapeRenderState.submit(g, ShapeRenderState.Kind.SLOT, x, y, 18, 13, 0, 0, colour);
+    }
+
     public static void badge(GuiGraphicsExtractor g, int x, int y, int size, int colour) {
         ShapeRenderState.submit(g, ShapeRenderState.Kind.BADGE, x, y, size, size, 0, 0, colour);
     }
@@ -339,7 +344,7 @@ public final class Draw {
      * and the language, so it is kept; a full map is emptied, since HUD numbers never repeat
      * and an eviction order is not worth keeping for them.
      */
-    private static FormattedCharSequence ordered(String s) {
+    public static FormattedCharSequence ordered(String s) {
         Language language = Language.getInstance();
         if (language != orderedIn) {
             ordered.clear();

@@ -39,26 +39,41 @@ final class Crest {
         this.dark = ground;
     }
 
+    /** Everything an ornament's look depends on. */
+    private record Key(int part, Palette.Motif motif, float cx, float cy, float r, int metal, int stone, int stoneDark, int light, int dark, float opacity, float pixel) { }
+    private static final int EMBLEM = 0, LEAVES = 1, EDGE = 2, LOZENGE = 3;
+    /** The ornaments stand still, and there are thousands of corners in one, so each is made once and drawn again. */
+    private static final java.util.Map<Key, Mesh> KEPT = new java.util.HashMap<>();
+
+    private void show(GuiGraphicsExtractor g, int part, Palette.Motif motif, Runnable make) {
+        Key key = new Key(part, motif, cx, cy, r, metal, stone, stoneDark, light, dark, Draw.opacity(), Mesh.pixel());
+        Mesh m = KEPT.get(key);
+        if (m == null) {
+            // A theme that is changing, or a window that is moved, asks for a new one every frame.
+            if (KEPT.size() >= 48) KEPT.clear();
+            make.run();
+            KEPT.put(key, m = mesh.keep());
+        }
+        m.submit(g);
+    }
+
     // ── what the rest of the menu asks for ────────────────────────────────────
 
     /** A palette's emblem about a point. */
     static void emblem(GuiGraphicsExtractor g, Palette p, float cx, float cy, float r) {
         Crest c = new Crest(p, cx, cy, r);
-        c.draw(p.motif());
-        c.mesh.submit(g);
+        c.show(g, EMBLEM, p.motif(), () -> c.draw(p.motif()));
     }
 
     /** The four leaf clover as the theme in use would make it. */
     static void clover(GuiGraphicsExtractor g, float cx, float cy, float r) {
         Crest c = new Crest(cx, cy, r, Theme.crown(), Theme.accent(), Theme.accent2(), Theme.text(), Theme.bg());
-        c.leaves(Theme.motif());
-        c.mesh.submit(g);
+        c.show(g, LEAVES, Theme.motif(), () -> c.leaves(Theme.motif()));
     }
 
     static void lozenge(GuiGraphicsExtractor g, float cx, float cy, float r, int colour) {
         Crest c = new Crest(cx, cy, r, colour, colour, colour, colour, colour);
-        c.fill(c.path().at(0, -1).to(1, 0).to(0, 1).to(-1, 0), colour, colour);
-        c.mesh.submit(g);
+        c.show(g, LOZENGE, null, () -> c.fill(c.path().at(0, -1).to(1, 0).to(0, 1).to(-1, 0), colour, colour));
     }
 
     /** The top edge of a panel: the emblem in the middle, scrolls either side, and a double rule fading to the corners. */
@@ -83,11 +98,15 @@ final class Crest {
         Crest c = new Crest(mid, line, wide ? SIZE : SMALL, trim, Theme.accent(), Theme.accent2(), Theme.text(), Theme.bg());
         if (wide) {
             Mesh.light(g, mid, line, SIZE * 2.1f, Draw.alpha(Theme.accent(), .20f));
-            c.scrolls(p.motif());
         }
-        c.draw(p.motif());
-        if (wide) c.sparkle();
-        c.mesh.submit(g);
+        c.show(g, EDGE, p.motif(), () -> {
+            if (wide) c.scrolls(p.motif());
+            c.draw(p.motif());
+        });
+        if (!wide) return;
+        Crest glint = new Crest(mid, line, SIZE, trim, Theme.accent(), Theme.accent2(), Theme.text(), Theme.bg());
+        glint.sparkle();
+        glint.mesh.submit(g);
     }
 
     private static double seconds() { return System.nanoTime() / 1e9; }

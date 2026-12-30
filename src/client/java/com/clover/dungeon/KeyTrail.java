@@ -11,6 +11,8 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -31,7 +33,7 @@ public final class KeyTrail {
     /** One key can be told of in two lines. */
     private static final long SAME_MS = 3000;
 
-    private static boolean enabled = true, arrows = true, marker = true, through = true;
+    private static boolean enabled = true, arrows = true, marker = true, through = true, ahead = true;
     private static double width = 40, length = 48;
 
     private static final class Key {
@@ -40,6 +42,8 @@ public final class KeyTrail {
         final byte onMap;
         final DungeonTrail trail = new DungeonTrail();
         int colour, held;
+        /** Lies on the ground where you can see it. */
+        boolean dropped;
         long pickedAt;
         /** The middle of its door, or null while none can be reached. */
         Vec3 door;
@@ -62,6 +66,8 @@ public final class KeyTrail {
 
     private static Object world;
     private static int ticks;
+    /** A key was just picked up: no waiting for the next turn. */
+    private static boolean hurry;
 
     public static Module module() {
         return new Module("dungeon.keyTrail", "Key Trail", "Leads you to the wither or blood door once its key is picked up.", "Dungeons",
@@ -73,7 +79,9 @@ public final class KeyTrail {
                 new Setting.Toggle("Moving arrows", "Arrows that run along the trail.", () -> arrows, v -> arrows = v),
                 new Setting.Toggle("Marker", "A beam and a name at the door.", () -> marker, v -> marker = v),
                 new Setting.Toggle("Marker through walls", "See the marker from anywhere.", () -> through, v -> through = v),
-                new Setting.Note("How it works", () -> "It starts when anyone in your party picks up a key, and ends when the door is opened. The way is read from your dungeon map, so the door has to be on there first.")));
+                new Setting.Toggle("Doors not on your map yet", "Leads to a door as soon as your game has loaded it, before your own map shows it.", () -> ahead, v -> { ahead = v; KEYS.forEach(Key::lose); }),
+                new Setting.Note("How it works", () -> "It starts when anyone in your party picks up a key, and ends when the door is opened. The way is worked out while the key still lies on the ground, so the trail is there right away. "
+                        + "Leading you to doors before your map shows them is something Hypixel may not allow. Turn that off to stay with what your own map shows.")));
     }
 
     // -- the popup --------------------------------------------------------------------------
@@ -118,6 +126,7 @@ public final class KeyTrail {
                 popup(k, m.group("who"));
             }
             k.pickedAt = now;
+            hurry = true;
         } else if (OPENED.matcher(line).matches()) {
             WITHER.held = Math.max(0, WITHER.held - 1);
             WITHER.lose();
@@ -129,6 +138,7 @@ public final class KeyTrail {
 
     private static void drop(Key k) {
         k.held = 0;
+        k.dropped = false;
         k.pickedAt = 0;
         k.lose();
     }
@@ -139,22 +149,39 @@ public final class KeyTrail {
             KEYS.forEach(KeyTrail::drop);
         }
         if (!enabled || mc.level == null || mc.player == null || !SkyBlock.here()) return;
-        for (Key k : KEYS) k.trail.think();
-        if (++ticks % EVERY != 0 || !DungeonMap.inside()) return;
+        boolean now = hurry;
+        for (Key k : KEYS) now |= k.trail.think();
+        if (++ticks % EVERY != 0 && !now || !DungeonMap.inside()) return;
+        hurry = false;
+        if (ticks % EVERY == 0) look(mc);
         // Also without a key, so that it is known by then where the rooms are.
-        DungeonGrid grid = DungeonMap.grid(mc);
-        if (grid == null) return;
+        DungeonGrid map = DungeonMap.grid(mc), all = ahead ? DungeonRooms.ahead() : null;
         Vec3 me = mc.player.position();
         for (Key k : KEYS) {
-            if (k.held == 0 || k == BLOOD && BloodLine.leads(me)) k.lose();
-            else lead(mc, grid, k, me);
+            // The way to its door is worked out while a key still lies there.
+            if (k.held == 0 && !k.dropped || k == BLOOD && BloodLine.leads(me)) k.lose();
+            else if ((all == null || !lead(mc, all, k, me)) && (map == null || !lead(mc, map, k, me))) k.lose();
         }
     }
 
-    private static void lead(Minecraft mc, DungeonGrid grid, Key k, Vec3 me) {
+    /** Which keys lie on the ground: they are stands with the key's name. */
+    private static void look(Minecraft mc) {
+        for (Key k : KEYS) k.dropped = false;
+        for (Entity e : mc.level.entitiesForRendering()) if (e instanceof ArmorStand && e.hasCustomName()) {
+            String name = e.getCustomName().getString();
+            // Most are the names of mobs, and there can be hundreds.
+            if (!name.contains("Key")) continue;
+            name = Text.strip(name).trim();
+            if (name.equals("Wither Key")) WITHER.dropped = true;
+            else if (name.equals("Blood Key")) BLOOD.dropped = true;
+        }
+    }
+
+    /** False when these rooms have no such door that can be reached. */
+    private static boolean lead(Minecraft mc, DungeonGrid grid, Key k, Vec3 me) {
         DungeonGrid.Way all = grid.around(grid.cellAt(me.x, me.z));
         // In a doorway or a wall you are in no room of the map: what is there stays until you are through.
-        if (all.doors().isEmpty()) return;
+        if (all.doors().isEmpty()) return k.door != null;
         List<DungeonGrid.Door> open = all.doors().stream().filter(d -> !shut(mc, grid, d, WITHER) && !shut(mc, grid, d, BLOOD)).toList();
         Set<Integer> reached = new HashSet<>(Set.of(0));
         for (boolean more = true; more; ) {
@@ -166,13 +193,11 @@ public final class KeyTrail {
             if (!shut(mc, grid, d, k) || !reached.contains(d.a()) && !reached.contains(d.b())) continue;
             if (best == null || DungeonWalk.middle(d).distanceTo(me) < DungeonWalk.middle(best).distanceTo(me)) best = d;
         }
-        if (best == null) {
-            k.lose();
-            return;
-        }
+        if (best == null) return false;
         int near = reached.contains(best.a()) ? best.a() : best.b();
         k.door = DungeonWalk.middle(best);
         k.trail.lead(mc, grid, () -> new DungeonGrid.Way(all.rooms(), open, near), before(grid, all, near, k.door), length);
+        return true;
     }
 
     /** On the floor in front of the door, on the side you come from. */

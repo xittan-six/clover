@@ -68,6 +68,16 @@ final class SharedLooks {
         return !NAMES.isEmpty() && Share.receiving();
     }
 
+    private static int lengths;
+
+    /** One bit for each length one of the names has. */
+    static int lengths() { return lengths; }
+
+    private static void measure() {
+        lengths = 0;
+        for (String n : NAMES.keySet()) lengths |= 1 << Math.min(31, n.length());
+    }
+
     static void clear() {
         for (UUID id : List.copyOf(PLAYERS.keySet())) forget(id);
     }
@@ -78,6 +88,7 @@ final class SharedLooks {
         was.paints.forEach(Paint::drop);
         if (was.name != null) {
             NAMES.remove(was.called);
+            measure();
             Nick.changed();
         }
     }
@@ -217,6 +228,7 @@ final class SharedLooks {
         PLAYERS.put(id, player);
         if (player.name != null) {
             NAMES.put(player.called, player.name);
+            measure();
             Nick.changed();
         }
     }

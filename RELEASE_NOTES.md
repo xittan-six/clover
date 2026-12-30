@@ -1,12 +1,9 @@
 For Minecraft 26.3 with Fabric Loader 0.20.1+ and Fabric API 0.170.0+.
 
-- **Dungeon Map:** a map with the name of every room, drawn as soon as the dungeon has loaded, before the run starts. The title, floor, names, secrets, check marks, doors, players, colours and size can each be shown, hidden or changed under Dungeons, Dungeon Map
-- The map shows rooms you haven't found yet. That goes further than the game's own map and Hypixel may not allow it, so use it at your own risk or turn off "Rooms you haven't found"
-- **Key Trail:** when your party picks up a Wither Key or the Blood Key, a trail on the floor leads you to its door
-- **Text:** a new tab with 18 areas of the screen, such as chat, the scoreboard, titles, tooltips, menus and Clover's own windows. Each has its own font, size, colour, shadow and see-through setting, with a preview. Each HUD readout can have its own look as well
-- **Compact Ask:** `/ask` has a small window you can drag anywhere. Press Compact in the full window to switch
-- Party Health starts at the top right now. If you moved it, it stays where you put it
+- **Dark Auction Timer:** counts down to the next Dark Auction, which opens every hour at 55 minutes past. It warns you 5 minutes before and when it opens, and says so if you have less than the 400,000 coins you need in your purse. Under HUD, Dark Auction Timer
+- **Dungeon Score:** Clover adds up the score itself, from rooms, puzzles, deaths, secrets, time, crypts, the Mimic, the Prince, bats and the mayor's EZPZ perk. It no longer uses the number on the scoreboard. The Dungeon Map and the Blood Room Trail use it, and Dungeon Score shows each part on your screen
+- **Key Popup:** big text when someone in your party picks up a Wither Key or the Blood Key, and who has it
+- **Key Trail:** the trail to a wither or blood door shows up right after the key is picked up. It can also lead to a door your own map doesn't show yet. Hypixel may not allow that, so use it at your own risk or turn off "Doors not on your map yet"
+- **Faster:** less work every frame for the menus, the scoreboard, readouts and rarity colours, and much less memory used when the game starts
 
-Room names come from the room data of [Odin](https://github.com/odtheking/Odin) (BSD 3-Clause).
-
-With 0.10.0 or newer this installs itself. Otherwise put `clover-0.23.0.jar` in your mods folder and take out any older Clover jar.
+With 0.10.0 or newer this installs itself. Otherwise put `clover-0.24.0.jar` in your mods folder and take out any older Clover jar.

@@ -236,7 +236,7 @@ public final class Nick {
             int end = i;
             while (end < s.length() && nameChar(s.charAt(end))) end++;
             if (end == i) { i++; continue; }
-            if (end - i <= LONGEST && lookOf(s.substring(i, end).toLowerCase(Locale.ROOT)) != null) return true;
+            if (end - i <= LONGEST && (lengths() >> end - i & 1) != 0 && lookOf(s.substring(i, end).toLowerCase(Locale.ROOT)) != null) return true;
             i = end;
         }
         return false;
@@ -287,8 +287,11 @@ public final class Nick {
         return found[0] || named(word);
     }
 
+    /** One bit for each length a name with a look has: most words are ruled out by that alone. */
+    private static int lengths() { return 1 << Math.min(31, meLower.length()) | SharedLooks.lengths(); }
+
     private static boolean named(StringBuilder word) {
-        return !word.isEmpty() && word.length() <= LONGEST && lookOf(word.toString()) != null;
+        return !word.isEmpty() && word.length() <= LONGEST && (lengths() >> word.length() & 1) != 0 && lookOf(word.toString()) != null;
     }
 
     private static Plan plan(FormattedCharSequence seq) {

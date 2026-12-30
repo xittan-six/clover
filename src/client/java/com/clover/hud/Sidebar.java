@@ -179,6 +179,10 @@ public final class Sidebar {
                 if (wanted(s.replaceAll("§.", ""))) out.add(new Line(Component.literal(s), Component.literal("§c" + (10 - out.size()))));
             return out;
         }
+        // The scoreboard only changes with the game's ticks, and is drawn far more often.
+        long tick = Minecraft.getInstance().level == null ? -1 : Minecraft.getInstance().level.getGameTime();
+        String chosen = noBlanks + "|" + noDate + "|" + noAddress + "|" + hide;
+        if (keptOf == objective && keptAt == tick && tick >= 0 && kept != null && chosen.equals(keptFor)) return kept;
         Scoreboard board = objective.getScoreboard();
         NumberFormat format = objective.numberFormatOrDefault(StyledFormat.SIDEBAR_DEFAULT);
         board.listPlayerScores(objective).stream().filter(e -> !e.isHidden()).sorted(ORDER).limit(MOST).forEach(e -> {
@@ -186,8 +190,16 @@ public final class Sidebar {
             Component text = PlayerTeam.formatNameForTeam(team, e.ownerName());
             if (wanted(Text.plain(text))) out.add(new Line(text, e.formatValue(format)));
         });
-        return out;
+        keptOf = objective;
+        keptAt = tick;
+        keptFor = chosen;
+        return kept = out;
     }
+
+    private static List<Line> kept;
+    private static Objective keptOf;
+    private static long keptAt;
+    private static String keptFor = "";
 
     private static boolean wanted(String text) {
         if (noBlanks && !WORDS.matcher(text).find()) return false;
@@ -225,11 +237,9 @@ public final class Sidebar {
             text(g, f, head, x + (w - f.width(head)) / 2, ty, c);
             if (line) {
                 int lc = matchTheme ? Theme.accent() : Setting.Color.live(edge), mid = x + w / 2, half = (w - pad * 2) / 2;
-                for (int i = 0; i < half; i++) {
-                    int faded = Draw.alpha(lc, .6f * (1 - i / (float) half));
-                    Draw.rect(g, mid + i, ty + 11, 1, 1, faded);
-                    Draw.rect(g, mid - 1 - i, ty + 11, 1, 1, faded);
-                }
+                int strong = Draw.alpha(lc, .6f), gone = Draw.alpha(lc, 0f);
+                Draw.gradient(g, mid, ty + 11, half, 1, 0, strong, gone, false);
+                Draw.gradient(g, mid - half, ty + 11, half, 1, 0, gone, strong, false);
             }
             ty += headH;
         }

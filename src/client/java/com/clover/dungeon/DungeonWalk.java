@@ -14,10 +14,10 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.PriorityQueue;
+import java.util.stream.IntStream;
 
 /**
  * Finds the shortest way on foot through the rooms on the map, whichever of them it takes. A search is spread over ticks, so it never holds
@@ -35,7 +35,10 @@ final class DungeonWalk {
     private final DungeonGrid.Way way;
     private final Vec3 from, goal;
     /** Which room a cell is in, how far it is at least from each door, and which door comes after it, or -1 for none. */
-    private final Map<Cell, Integer> rooms = new HashMap<>();
+    private final int[] rooms = new int[WIDE * WIDE];
+    private static final int WIDE = 32, OFF = 8;
+    /** The doors of each room. */
+    private final int[][] doorsOf;
     private final double[] rest;
     private final int[] after;
     /** Doorways count as open: one that is still shut opens on the way. */
@@ -56,8 +59,17 @@ final class DungeonWalk {
         this.way = way;
         this.from = from;
         this.goal = goal;
-        for (int i = 0; i < way.rooms().size(); i++) for (Cell c : way.rooms().get(i)) rooms.putIfAbsent(c, i);
+        Arrays.fill(rooms, -1);
+        for (int i = way.rooms().size() - 1; i >= 0; i--) for (Cell c : way.rooms().get(i)) {
+            int at = index(c.x(), c.z());
+            if (at >= 0) rooms[at] = i;
+        }
         List<Door> doors = way.doors();
+        doorsOf = new int[way.rooms().size()][];
+        for (int r = 0; r < doorsOf.length; r++) {
+            int room = r;
+            doorsOf[r] = IntStream.range(0, doors.size()).filter(i -> doors.get(i).of(room)).toArray();
+        }
         rest = new double[doors.size()];
         after = new int[doors.size()];
         for (int i = 0; i < rest.length; i++) {
@@ -80,6 +92,14 @@ final class DungeonWalk {
         for (Door d : way.doors()) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) for (int y = 0; y < 3; y++)
             doorways.add(BlockPos.asLong(d.x() + x, DungeonGrid.DOOR_Y + y, d.z() + z));
         start(from);
+    }
+
+    private static int index(int x, int z) { return x < -OFF || z < -OFF || x >= WIDE - OFF || z >= WIDE - OFF ? -1 : x + OFF + (z + OFF) * WIDE; }
+
+    /** Which room a block is in, or -1. */
+    private int room(double x, double z) {
+        int at = index(DungeonGrid.world(x) - grid.dx(), DungeonGrid.world(z) - grid.dz());
+        return at < 0 ? -1 : rooms[at];
     }
 
     static Vec3 middle(Door d) { return new Vec3(d.x() + .5, DungeonGrid.DOOR_Y, d.z() + .5); }
@@ -122,21 +142,21 @@ final class DungeonWalk {
     /** How far it still is, through the doors that are left. */
     private double left(long p) {
         int x = BlockPos.getX(p), z = BlockPos.getZ(p);
-        Integer room = rooms.get(grid.cellAt(x, z));
-        if (room == null) return Double.MAX_VALUE;
+        int room = room(x, z);
+        if (room < 0) return Double.MAX_VALUE;
         double least = room == way.goal() ? Math.hypot(x + .5 - goal.x, z + .5 - goal.z) : Double.MAX_VALUE;
-        for (int i = 0; i < rest.length; i++) {
+        for (int i : doorsOf[room]) {
             Door d = way.doors().get(i);
-            if (d.of(room)) least = Math.min(least, Math.hypot(x - d.x(), z - d.z()) + rest[i]);
+            least = Math.min(least, Math.hypot(x - d.x(), z - d.z()) + rest[i]);
         }
         return least;
     }
 
     /** The door to take from here, or -1 in the last room. */
     private int door(double x, double z) {
-        Integer room = rooms.get(grid.cellAt(x, z));
+        int room = room(x, z);
         int best = -1;
-        if (room == null || room == way.goal()) return best;
+        if (room < 0 || room == way.goal()) return best;
         for (int i = 0; i < rest.length; i++) {
             Door d = way.doors().get(i);
             if (d.of(room) && (best < 0 || Math.hypot(x - d.x(), z - d.z()) + rest[i] < Math.hypot(x - way.doors().get(best).x(), z - way.doors().get(best).z()) + rest[best])) best = i;
@@ -150,7 +170,7 @@ final class DungeonWalk {
         for (int[] s : SIDES) {
             int nx = x + s[0], nz = z + s[1], ny = y;
             boolean slanted = s[0] != 0 && s[1] != 0;
-            if (!rooms.containsKey(grid.cellAt(nx, nz))) continue;
+            if (room(nx, nz) < 0) continue;
             if (slanted) {
                 // Never across a corner, only over floor that goes on beside it.
                 if (Float.isNaN(height(nx, y, nz)) || Float.isNaN(height(nx, y, z)) || Float.isNaN(height(x, y, nz))) continue;

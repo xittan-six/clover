@@ -12,7 +12,7 @@ import java.util.function.Supplier;
 final class DungeonTrail {
     /** Off the trail by this much, or after this long, the way is looked for again. */
     private static final double LOST = 5;
-    private static final long AGAIN_MS = 2500, SLICE = 2_000_000;
+    private static final long AGAIN_MS = 2500, SLICE = 2_000_000, HURRY = 8_000_000;
 
     private DungeonWalk search;
     private Vec3 goal;
@@ -29,13 +29,16 @@ final class DungeonTrail {
         trail.clear();
     }
 
-    /** Every tick: goes on with a search. */
-    void think() {
-        if (search != null && search.go(SLICE)) {
-            way = search.found();
-            search = null;
-        }
+    /** Every tick: goes on with a search, faster while there is nothing to show yet. True once it has an answer. */
+    boolean think() {
+        if (search == null || !search.go(way.isEmpty() ? HURRY : SLICE)) return false;
+        way = search.found();
+        search = null;
+        return true;
     }
+
+    /** Whether it is still without a way. */
+    boolean empty() { return way.isEmpty(); }
 
     /** Keeps to the way last found while you are on it, and looks for a new one when you aren't. */
     void lead(Minecraft mc, DungeonGrid grid, Supplier<DungeonGrid.Way> rooms, Vec3 to, double length) {
@@ -62,7 +65,14 @@ final class DungeonTrail {
             DungeonGrid.Way in = rooms.get();
             searchedAt = now;
             // A doorway or a wall is in no room of the map: the old way does until you are through.
-            if (in != null) search = new DungeonWalk(mc.level, grid, in, me, to);
+            if (in != null) {
+                search = new DungeonWalk(mc.level, grid, in, me, to);
+                // A short way is often found at once, and then there is nothing to wait for.
+                if (way.isEmpty() && think()) {
+                    lead(mc, grid, rooms, to, length);
+                    return;
+                }
+            }
         }
         if (on == null || near > LOST * 3) {
             trail.clear();

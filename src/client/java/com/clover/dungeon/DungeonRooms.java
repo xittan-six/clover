@@ -65,6 +65,11 @@ final class DungeonRooms {
         /** Whether the dungeon's map shows it, or you have been in it. */
         boolean seen;
 
+        boolean has(int x, int z) {
+            for (int[] c : cells) if (c[0] == x && c[1] == z) return true;
+            return false;
+        }
+
         String name() { return info != null ? info.name : ""; }
         int secrets() { return info == null ? 0 : info.secrets; }
     }
@@ -125,6 +130,30 @@ final class DungeonRooms {
     /** The cell a block is in, which can be outside of the dungeon. */
     static int cell(double at) { return DungeonGrid.world(at) - FIRST; }
     static Room room(double x, double z) { return layout.at(cell(x), cell(z)); }
+
+    private static DungeonGrid ahead;
+    private static Layout aheadOf;
+
+    /** The rooms and doors that are known from your map and from what has loaded around you, as a grid of its own, or null without any. */
+    static DungeonGrid ahead() {
+        Layout l = layout;
+        if (l != aheadOf) {
+            aheadOf = l;
+            int size = 16, step = size + 4;
+            byte[] c = new byte[128 * 128];
+            for (Room r : l.rooms) for (int[] at : r.cells) {
+                boolean right = r.has(at[0] + 1, at[1]), below = r.has(at[0], at[1] + 1);
+                for (int x = 0; x < (right ? step : size); x++) for (int z = 0; z < size; z++) c[at[0] * step + x + (at[1] * step + z) * 128] = Type.NORMAL.onMap;
+                if (below) for (int x = 0; x < size; x++) for (int z = size; z < step; z++) c[at[0] * step + x + (at[1] * step + z) * 128] = Type.NORMAL.onMap;
+            }
+            for (Door d : l.doors) for (int i = 0; i < 4; i++) for (int j = size / 2 - 2; j <= size / 2 + 2; j++) {
+                byte of = d.gate == Gate.WITHER ? DungeonMap.BLACK : d.gate == Gate.BLOOD ? DungeonMap.RED : Type.NORMAL.onMap;
+                c[d.x * step + (d.right ? size + i : j) + (d.z * step + (d.right ? j : size + i)) * 128] = of;
+            }
+            ahead = l.rooms.isEmpty() ? null : new DungeonGrid(c, 0, 0, size, FIRST, FIRST);
+        }
+        return ahead;
+    }
 
     private static void heard(String message, boolean overlay) {
         if (!inside) return;

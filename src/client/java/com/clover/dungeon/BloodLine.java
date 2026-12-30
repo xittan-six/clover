@@ -69,8 +69,8 @@ public final class BloodLine {
             reached = boss = false;
         }
         if (!enabled || boss || mc.level == null || mc.player == null || !SkyBlock.here()) return;
-        TRAIL.think();
-        if (++ticks % EVERY != 0) return;
+        boolean now = TRAIL.think();
+        if (++ticks % EVERY != 0 && !now) return;
         score = DungeonScore.total();
         if (score >= wanted) reached = true;
         DungeonGrid grid = score > 0 || reached ? DungeonMap.grid(mc) : null;

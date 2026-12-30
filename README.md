@@ -101,14 +101,22 @@ you see and how they look. It shows rooms you haven't found yet, which Hypixel m
 Room names come from [Odin](https://github.com/odtheking/Odin).
 
 ## Key Trail
-When your party picks up a Wither Key or the Blood Key, a trail on the floor leads you to its door.
+When your party picks up a Wither Key or the Blood Key, a trail on the floor leads you to its door, and Key Popup says who has it.
+The trail can lead to a door your own map doesn't show yet, which Hypixel may not allow; "Doors not on your map yet" turns that off.
+
+## Dungeon Score
+Clover adds up the score from the run: rooms, puzzles, deaths, secrets, time, crypts, the Mimic, the Prince, bats and the mayor.
+The Blood Room and the boss count as done, as they still are to come. The readout shows each part and is off by default.
+
+## Dark Auction Timer
+Counts down to the next Dark Auction, every hour at 55 minutes past, and warns you 5 minutes before it and when it opens.
 
 ## Text
 The Text tab changes the font, size, colour, shadow and see-through setting of 18 areas of the screen, each on its own: chat, the
 scoreboard, titles, tooltips, menus, Clover's windows and more. HUD also lets you pick one readout and give it its own look.
 
 ## Blood Room Trail
-Once your dungeon score is 300, counting the Blood Room and the boss as done, a trail on the floor leads you to the Blood Room,
+Once your Dungeon Score is 300, a trail on the floor leads you to the Blood Room,
 through the doors and round what is in the way. Clover reads the rooms from your dungeon map, so the Blood Room has to be on there first.
 Its marker shows through walls, which can be against Hypixel's rules, so use that at your own risk, or turn off Marker through walls.
 The score is Clover's own sum and can be a few points off.

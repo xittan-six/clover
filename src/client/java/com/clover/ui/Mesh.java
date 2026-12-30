@@ -56,6 +56,16 @@ final class Mesh {
         }
     }
 
+    /** Done with adding to it: cut to size, so that it can be drawn again and again without a copy. */
+    Mesh keep() {
+        xy = Arrays.copyOf(xy, vertices * 2);
+        colours = Arrays.copyOf(colours, vertices);
+        kept = true;
+        return this;
+    }
+
+    private boolean kept;
+
     void submit(GuiGraphicsExtractor g) {
         if (vertices == 0) return;
         Matrix3x2f pose = new Matrix3x2f(g.pose());
@@ -64,7 +74,7 @@ final class Mesh {
         ScreenRectangle bounds = new ScreenRectangle(x, y, (int) Math.ceil(maxX) - x, (int) Math.ceil(maxY) - y).transformMaxBounds(pose);
         if (scissor != null) bounds = bounds.intersection(scissor);
         if (bounds == null) return;
-        g.guiRenderState.addGuiElement(new State(pose, Arrays.copyOf(xy, vertices * 2), Arrays.copyOf(colours, vertices), scissor, bounds));
+        g.guiRenderState.addGuiElement(new State(pose, kept ? xy : Arrays.copyOf(xy, vertices * 2), kept ? colours : Arrays.copyOf(colours, vertices), scissor, bounds));
     }
 
     static int clear(int colour) { return colour & 0x00FFFFFF; }

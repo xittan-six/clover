@@ -86,7 +86,30 @@ public final class DarkAuction {
 
     /** Coins in the purse, or -1 while the sidebar doesn't say. */
     private static long purse() {
-        for (String line : SkyBlock.sidebar()) {
+        List<String> now = SkyBlock.sidebar();
+        if (now != read) {
+            read = now;
+            purse = look(now);
+        }
+        return purse;
+    }
+
+    private static List<String> read;
+    private static long purse = -1, writtenFor = -1;
+    private static String written = "", writtenAs = "";
+
+    /** When it opens on your clock. Written once for each auction, not once a frame. */
+    private static String opens(long at) {
+        if (at != writtenFor || !hours.equals(writtenAs)) {
+            writtenFor = at;
+            writtenAs = hours;
+            written = (hours.equals(T24) ? H24 : H12).format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()));
+        }
+        return written;
+    }
+
+    private static long look(List<String> lines) {
+        for (String line : lines) {
             Matcher m = PURSE.matcher(line.trim());
             if (m.find()) try {
                 return Long.parseLong(m.group(1).replace(",", ""));
@@ -134,8 +157,8 @@ public final class DarkAuction {
         List<HudCard.Row> rows = new ArrayList<>();
         if (details) {
             // Rounded to the minute it is, so the ticking clock can't show 2:54.
-            Instant at = Instant.ofEpochMilli((clock.getAsLong() + left + MINUTE / 2) / MINUTE * MINUTE);
-            rows.add(new HudCard.Row(starting ? "Next" : "Opens", (hours.equals(T24) ? H24 : H12).format(at.atZone(ZoneId.systemDefault()))));
+            long at = (clock.getAsLong() + left + MINUTE / 2) / MINUTE * MINUTE;
+            rows.add(new HudCard.Row(starting ? "Next" : "Opens", opens(at)));
             long purse = purse();
             if (purse >= 0) rows.add(new HudCard.Row("Purse", Hud.compact(purse) + (purse < ENTRY ? " of 400k" : ""), purse < ENTRY ? GOLD : Theme.text()));
         }

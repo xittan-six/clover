@@ -92,7 +92,7 @@ public final class Recipes {
 
     /** Hypixel puts symbols in front of some names, and not the same ones everywhere. */
     private static String bare(String name) {
-        return Text.strip(name).replaceAll("[^\\x20-\\x7E]", "").trim().toLowerCase(Locale.ROOT);
+        return Text.strip(name).transform(Recipes::plainLetters).trim().toLowerCase(Locale.ROOT);
     }
 
     /** What matches every word of the search, those starting with it first. */
@@ -163,8 +163,17 @@ public final class Recipes {
         return List.copyOf(ITEMS.values());
     }
 
+    private static String plainLetters(String s) {
+        int i = 0;
+        while (i < s.length() && s.charAt(i) >= 0x20 && s.charAt(i) <= 0x7E) i++;
+        if (i == s.length()) return s;
+        StringBuilder b = new StringBuilder(s.length()).append(s, 0, i);
+        for (; i < s.length(); i++) if (s.charAt(i) >= 0x20 && s.charAt(i) <= 0x7E) b.append(s.charAt(i));
+        return b.toString();
+    }
+
     private static String bareCase(String name) {
-        return Text.strip(name).replaceAll("[^\\x20-\\x7E]", "").trim();
+        return Text.strip(name).transform(Recipes::plainLetters).trim();
     }
 
     /** Minions and enchantments end in a Roman number, which the alphabet puts IX before V. */
@@ -176,7 +185,7 @@ public final class Recipes {
     }
 
     private static int roman(String s) {
-        if (!s.matches("[ivx]+")) return 0;
+        for (int i = 0; i < s.length(); i++) if ("ivx".indexOf(s.charAt(i)) < 0) return 0;
         int total = 0, last = 0;
         for (int i = s.length() - 1; i >= 0; i--) {
             int v = switch (s.charAt(i)) { case 'i' -> 1; case 'v' -> 5; default -> 10; };

@@ -100,15 +100,8 @@ public final class RarityOutline {
     }
 
     private static void underline(GuiGraphicsExtractor g, int x, int y, int colour) {
-        float strength = (float) opacity;
-        g.fillGradient(x - 1, y + 4, x + 17, y + 16,
-                colour & 0xFFFFFF, Draw.alpha(colour, strength * .45f));
-        g.fill(x, y + 16, x + 16, y + 17, Draw.alpha(colour, strength));
-        // Span the full 18-pixel slot, with softer tips so neighbouring items do
-        // not read as one continuous stripe when they share a rarity.
-        int tip = Draw.alpha(colour, strength * .4f);
-        g.fill(x - 1, y + 16, x, y + 17, tip);
-        g.fill(x + 16, y + 16, x + 17, y + 17, tip);
+        // One shape, where the game would need four for every slot.
+        Draw.slot(g, x - 1, y + 4, Draw.alpha(colour, (float) opacity));
     }
 
     private static void badge(GuiGraphicsExtractor g, int x, int y, int size, int colour) {

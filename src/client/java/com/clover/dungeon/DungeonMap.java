@@ -63,7 +63,7 @@ final class DungeonMap {
         if (in == null) return;
         int size = in[2], step = size + 4;
         // Mort stands in the entrance and never leaves it, so he settles it.
-        for (Entity e : mc.level.entitiesForRendering())
+        if (VOTES.values().stream().noneMatch(v -> v >= 1000)) for (Entity e : mc.level.entitiesForRendering())
             if (e instanceof ArmorStand && e.hasCustomName() && Text.plain(e.getCustomName()).trim().equals("Mort")) vote(DungeonGrid.world(e.getX()) - in[0] / step, DungeonGrid.world(e.getZ()) - in[1] / step, 1000);
         for (MapDecoration d : data.getDecorations()) {
             if (!d.type().value().equals(MapDecorationTypes.FRAME.value())) continue;

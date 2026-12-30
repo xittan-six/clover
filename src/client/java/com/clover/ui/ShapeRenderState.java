@@ -21,7 +21,7 @@ record ShapeRenderState(Kind kind, Matrix3x2fc pose, int x, int y, int w, int h,
                         int corners, int colour, int colour2, int grad,
                         ScreenRectangle scissorArea, ScreenRectangle bounds)
         implements GuiElementRenderState {
-    enum Kind { ROUNDED, RING, FRAME, CORNERS, BADGE }
+    enum Kind { ROUNDED, RING, FRAME, CORNERS, BADGE, SLOT }
 
     /** Gradient directions. */
     static final int FLAT = 0, VERTICAL = 1, HORIZONTAL = 2, DIAGONAL = 3;
@@ -91,6 +91,14 @@ record ShapeRenderState(Kind kind, Matrix3x2fc pose, int x, int y, int w, int h,
                 rect(out, x + w - 1 - radius, y + h - 1, radius, 1);
                 rect(out, x + w - 1, y + h - 1 - radius, 1, radius);
             }
+            case SLOT -> {
+                // A tint that comes up over an item's slot, and a line under it with softer tips.
+                int tint = Draw.alpha(colour, (colour >>> 24) / 255f * .45f), tip = Draw.alpha(colour, (colour >>> 24) / 255f * .4f);
+                quad(out, x, y, colour & 0xFFFFFF, x, y + 12, tint, x + 18, y + 12, tint, x + 18, y, colour & 0xFFFFFF);
+                rect(out, x + 1, y + 12, 16, 1);
+                quad(out, x, y + 12, tip, x, y + 13, tip, x + 1, y + 13, tip, x + 1, y + 12, tip);
+                quad(out, x + 17, y + 12, tip, x + 17, y + 13, tip, x + 18, y + 13, tip, x + 18, y + 12, tip);
+            }
             case BADGE -> {
                 rect(out, x + 4, y, w - 8, 2);
                 rect(out, x + 2, y + 2, w - 4, 2);
@@ -116,6 +124,21 @@ record ShapeRenderState(Kind kind, Matrix3x2fc pose, int x, int y, int w, int h,
         return 1f / scale;
     }
 
+    /** Cosine and sine of each step of a circle, by how many steps a quarter has: every rounded box needs them every frame. */
+    private static final float[][] TURNS = new float[49][];
+
+    private static float[] turns(int n) {
+        float[] t = TURNS[n];
+        if (t != null) return t;
+        t = new float[(n * 4 + n + 1) * 2];
+        for (int i = 0; i < t.length / 2; i++) {
+            double a = Math.PI / 2 * i / n;
+            t[i * 2] = (float) Math.cos(a);
+            t[i * 2 + 1] = (float) Math.sin(a);
+        }
+        return TURNS[n] = t;
+    }
+
     private int segments(int r) {
         return Math.max(4, Math.min(48, Math.round(r * 2f / pixel() * .35f)));
     }
@@ -132,16 +155,29 @@ record ShapeRenderState(Kind kind, Matrix3x2fc pose, int x, int y, int w, int h,
             return;
         }
         float f = Math.min(pixel(), r), inner = r - f;
-        int n = segments(r);
+        int n = segments(r), from = (int) Math.round(a0 / (Math.PI / 2)) * n;
+        float[] turn = turns(n);
         int centre = col(cx, cy);
         for (int i = 0; i < n; i++) {
-            double t0 = a0 + Math.PI / 2 * i / n, t1 = a0 + Math.PI / 2 * (i + 1) / n;
-            float c0 = (float) Math.cos(t0), s0 = (float) Math.sin(t0), c1 = (float) Math.cos(t1), s1 = (float) Math.sin(t1);
+            int at = (from + i) * 2;
+            float c0 = turn[at], s0 = turn[at + 1], c1 = turn[at + 2], s1 = turn[at + 3];
             float ax = cx + c0 * inner, ay = cy + s0 * inner, bx = cx + c1 * inner, by = cy + s1 * inner;
             float oax = cx + c0 * r, oay = cy + s0 * r, obx = cx + c1 * r, oby = cy + s1 * r;
             int ca = col(ax, ay), cb = col(bx, by);
-            // The solid wedge, as a quad with two corners on the centre.
-            quad(out, cx, cy, centre, ax, ay, ca, bx, by, cb, cx, cy, centre);
+            // The solid wedges, two to a quad: it is split from its first corner, the centre.
+            if (i % 2 == 0) {
+                float ex = bx, ey = by;
+                int ce = cb;
+                if (i + 1 < n) {
+                    ex = cx + turn[at + 4] * inner;
+                    ey = cy + turn[at + 5] * inner;
+                    ce = col(ex, ey);
+                }
+                vertex(out, cx, cy, centre);
+                vertex(out, ex, ey, ce);
+                vertex(out, bx, by, cb);
+                vertex(out, ax, ay, ca);
+            }
             // The rim: full colour inside, clear outside.
             quad(out, ax, ay, ca, oax, oay, col(oax, oay) & 0x00FFFFFF,
                     obx, oby, col(obx, oby) & 0x00FFFFFF, bx, by, cb);
@@ -153,11 +189,12 @@ record ShapeRenderState(Kind kind, Matrix3x2fc pose, int x, int y, int w, int h,
         if (r <= 0) return;
         float f = Math.min(pixel(), .5f);
         float outer = r, inner = Math.max(0, r - 1);
-        int n = segments(r);
+        int n = segments(r), from = (int) Math.round(a0 / (Math.PI / 2)) * n;
+        float[] turn = turns(n);
         float[] radii = {Math.max(0, inner - f / 2), inner + f / 2, outer - f / 2, outer + f / 2};
         for (int i = 0; i < n; i++) {
-            double t0 = a0 + Math.PI / 2 * i / n, t1 = a0 + Math.PI / 2 * (i + 1) / n;
-            float c0 = (float) Math.cos(t0), s0 = (float) Math.sin(t0), c1 = (float) Math.cos(t1), s1 = (float) Math.sin(t1);
+            int at = (from + i) * 2;
+            float c0 = turn[at], s0 = turn[at + 1], c1 = turn[at + 2], s1 = turn[at + 3];
             for (int k = 0; k < 3; k++) {
                 float ax = cx + c0 * radii[k], ay = cy + s0 * radii[k];
                 float bx = cx + c0 * radii[k + 1], by = cy + s0 * radii[k + 1];
