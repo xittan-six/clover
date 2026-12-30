@@ -28,6 +28,9 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.22.1", "Your own 16x16 textures", List.of(
+                    "A picture that is 16x16 already goes on an item exactly as it is, background, colours and all",
+                    "So does one that was only made bigger")),
             new Release("v0.22.0", "Loadout keys", List.of(
                     "With /loadouts open, your hotbar keys put on the first nine loadouts of the page",
                     "They are the hotbar keys you set in Controls, and each loadout shows its key",

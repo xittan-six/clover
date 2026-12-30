@@ -33,7 +33,7 @@ Hold an item and type `/customize`, or set the Customize item key in Controls an
 It restyles armor, weapons, heads, block textures and the colours of your name, on your screen. The Runes tab
 puts any SkyBlock rune on an item and plays it there; Clover draws runes itself, so Hypixel is never told.
 Copy look and Paste look (Ctrl+C and Ctrl+V) put the look you made for one item on another.
-Picture, in the Texture view, turns a PNG, JPG or GIF you pick, drop or paste into a 16x16 texture. The buttons under the texture rotate and flip it.
+Picture, in the Texture view, turns a PNG, JPG or GIF you pick, drop or paste into a 16x16 texture. One that is 16x16 already is used as it is. The buttons under the texture rotate and flip it.
 
 Other players with Clover can see your items, runes and name colours, and you see theirs. For that Clover sends
 your looks to its own server (the `server` folder), signed with the key Mojang gives your game, and asks

@@ -416,14 +416,15 @@ public final class Gifs {
             int y0 = (int) ((long) ty * h / th), y1 = (int) ((long) (ty + 1) * h / th);
             for (int tx = 0; tx < tw; tx++) {
                 int x0 = (int) ((long) tx * w / tw), x1 = (int) ((long) (tx + 1) * w / tw);
-                int r = 0, g = 0, b = 0, solid = 0;
+                // Weighed by how solid each is, so a faint edge neither turns solid nor tints the rest.
+                long r = 0, g = 0, b = 0, solid = 0;
                 for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
                     int c = src[y * w + x];
-                    if (c >>> 24 == 0) continue;
-                    r += c >> 16 & 255; g += c >> 8 & 255; b += c & 255;
-                    solid++;
+                    int a = c >>> 24;
+                    r += (long) (c >> 16 & 255) * a; g += (long) (c >> 8 & 255) * a; b += (long) (c & 255) * a;
+                    solid += a;
                 }
-                if (solid > 0) out[ty * tw + tx] = (255 * solid / ((x1 - x0) * (y1 - y0))) << 24 | b / solid << 16 | g / solid << 8 | r / solid;
+                if (solid > 0) out[ty * tw + tx] = (int) (solid / ((x1 - x0) * (y1 - y0))) << 24 | (int) (b / solid) << 16 | (int) (g / solid) << 8 | (int) (r / solid);
             }
         }
         // See-through pixels take a neighbour's colour, or smoothing would draw a dark rim round

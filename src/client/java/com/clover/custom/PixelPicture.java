@@ -8,8 +8,8 @@ import java.util.Arrays;
  *
  * A picture's plain background is cut away, what is left is fitted to the square, every pixel
  * becomes the average of what it covers, and the colours are gathered into a few, so it reads as
- * drawn for the game rather than as a blurred photo. Pixel art that was only scaled up comes out
- * exactly as it was drawn.
+ * drawn for the game rather than as a blurred photo. A picture that is 16 by 16 already, or was
+ * and has only been made bigger, is not converted at all: it goes in pixel for pixel.
  */
 final class PixelPicture {
     static final int SIDE = 16;
@@ -20,11 +20,13 @@ final class PixelPicture {
     private final int w, h;
     /** Whether a background was found to cut away. */
     final boolean cuttable;
+    /** It was drawn 16 by 16, so it is used as it is. */
+    final boolean exact;
 
     PixelPicture(int[] source, int sw, int sh) {
         int step = Math.max(1, (int) Math.ceil(Math.max(sw, sh) / (double) WORK));
-        // Scaled-up pixel art keeps its own grid, which another step would smear.
-        if (step > 1 && grid(source, sw, sh)) {
+        exact = sw == SIDE && sh == SIDE || grid(source, sw, sh);
+        if (exact) {
             argb = pick(source, sw, sh);
             w = h = SIDE;
         } else if (step > 1) {
@@ -104,20 +106,31 @@ final class PixelPicture {
 
     /** Whether each sixteenth is one flat colour, as when a texture was only made bigger. */
     private static boolean grid(int[] argb, int w, int h) {
-        if (w != h || w % SIDE != 0) return false;
-        int cell = w / SIDE;
-        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-            int first = argb[y / cell * cell * w + x / cell * cell], c = argb[y * w + x];
-            if ((first >>> 24 < 128) != (c >>> 24 < 128) || c >>> 24 >= 128 && far(first, c) > 200) return false;
+        if (w != h || w < SIDE * 2) return false;
+        // Made bigger by an uneven amount or saved as a JPG, only the middle of each pixel is sure to be clean.
+        return flat(argb, w, 0, 200) || w >= SIDE * 4 && flat(argb, w, .3, 500);
+    }
+
+    /** @param rim how much of each side of a sixteenth to leave out */
+    private static boolean flat(int[] argb, int w, double rim, int near) {
+        if (rim == 0 && w % SIDE != 0) return false;
+        double cell = w / (double) SIDE;
+        for (int cy = 0; cy < SIDE; cy++) for (int cx = 0; cx < SIDE; cx++) {
+            int first = argb[(int) ((cy + .5) * cell) * w + (int) ((cx + .5) * cell)];
+            for (int y = (int) Math.ceil((cy + rim) * cell); y < (cy + 1 - rim) * cell; y++) for (int x = (int) Math.ceil((cx + rim) * cell); x < (cx + 1 - rim) * cell; x++) {
+                int c = argb[y * w + x];
+                if (Math.abs((first >>> 24) - (c >>> 24)) > 12 || c >>> 24 >= 16 && far(first, c) > near) return false;
+            }
         }
         return true;
     }
 
+    /** One pixel from the middle of each sixteenth, see-through ones as see-through as they were. */
     private static int[] pick(int[] argb, int w, int h) {
         int[] out = new int[SIDE * SIDE];
         for (int y = 0; y < SIDE; y++) for (int x = 0; x < SIDE; x++) {
-            int c = argb[(y * h / SIDE + h / SIDE / 2) * w + x * w / SIDE + w / SIDE / 2];
-            out[y * SIDE + x] = c >>> 24 < 128 ? 0 : c | 0xFF000000;
+            int c = argb[(int) ((y + .5) * h / SIDE) * w + (int) ((x + .5) * w / SIDE)];
+            out[y * SIDE + x] = c >>> 24 == 0 ? 0 : c;
         }
         return out;
     }
@@ -129,7 +142,7 @@ final class PixelPicture {
      */
     int[] make(boolean noBackground, boolean fill, int colours) {
         int[] from = noBackground && cuttable ? cut : argb;
-        if (grid(from, w, h)) return pick(from, w, h);
+        if (exact) return from.clone();
         int x0 = w, y0 = h, x1 = 0, y1 = 0;
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) if (from[y * w + x] >>> 24 >= 128) {
             x0 = Math.min(x0, x);

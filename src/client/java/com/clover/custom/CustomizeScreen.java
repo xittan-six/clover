@@ -1471,14 +1471,15 @@ public final class CustomizeScreen extends Screen {
         }
         if (!paintable()) return;
         picture = made;
-        pictureCut = made.cuttable;
+        // One drawn 16 by 16 goes in as it is, its background too.
+        pictureCut = made.cuttable && !made.exact;
         // A drawing on nothing is fitted in whole, and a photo covers the square.
         pictureFill = !made.clear(true);
         if (tab != Tab.ITEM) tab(Tab.ITEM);
         texture = lastTexture = true;
         pictureFresh = false;
         makePicture();
-        note("Picture added");
+        note(made.exact ? "16x16 picture added as it is" : "Picture added");
     }
 
     private void makePicture() {
@@ -1491,8 +1492,8 @@ public final class CustomizeScreen extends Screen {
     private void drawPictureRow(GuiGraphicsExtractor g, int mx, int my) {
         int y = turnY() + 20, w = (rw - 28) / 3;
         toggleButton(g, "picCut", font.width("No background") > w - 6 ? "Cut out" : "No background", rx + 10, y, w, 16, pictureCut, picture.cuttable, mx, my);
-        toggleButton(g, "picFill", "Fill square", rx + 14 + w, y, w, 16, pictureFill, true, mx, my);
-        button(g, "picColours", COLOURS[pictureColours] > 64 ? "All colours" : COLOURS[pictureColours] + " colours", rx + 18 + w * 2, y, w, 16, true, mx, my);
+        toggleButton(g, "picFill", "Fill square", rx + 14 + w, y, w, 16, pictureFill && !picture.exact, !picture.exact, mx, my);
+        button(g, "picColours", picture.exact || COLOURS[pictureColours] > 64 ? "All colours" : COLOURS[pictureColours] + " colours", rx + 18 + w * 2, y, w, 16, !picture.exact, mx, my);
     }
 
     private void drawTurns(GuiGraphicsExtractor g, int mx, int my) {
@@ -1520,6 +1521,9 @@ public final class CustomizeScreen extends Screen {
             if (!picture.cuttable) { note("No plain background to cut"); return true; }
             pictureCut = !pictureCut;
             pictureFill = !picture.clear(pictureCut);
+        } else if (picture.exact && over(rx + 14 + w, y, w * 2 + 4, 16, mx, my)) {
+            note("It's 16x16 already, so it's used as it is");
+            return true;
         } else if (over(rx + 14 + w, y, w, 16, mx, my)) pictureFill = !pictureFill;
         else if (over(rx + 18 + w * 2, y, w, 16, mx, my)) pictureColours = (pictureColours + 1) % COLOURS.length;
         else return false;
