@@ -155,8 +155,10 @@ public class CloverClient implements ClientModInitializer {
             registry.add(ChatSpam.module());
             registry.add(com.clover.events.BeachBallHelper.module());
             registry.add(com.clover.dungeon.PartyHealth.module());
+            registry.add(com.clover.dungeon.DungeonScore.module());
             registry.add(com.clover.dungeon.BloodLine.module());
             registry.add(com.clover.dungeon.KeyTrail.module());
+            registry.add(com.clover.dungeon.KeyTrail.popup());
             registry.add(com.clover.dungeon.DungeonMapHud.module());
             com.clover.ui.TextAreas.modules().forEach(registry::add);
             registry.add(MiningHud.commissions());
@@ -218,6 +220,7 @@ public class CloverClient implements ClientModInitializer {
         SnapshotStore.init();
         com.clover.storage.Equipment.init();
         com.clover.dungeon.PartyHealth.init();
+        com.clover.dungeon.DungeonScore.init();
         com.clover.dungeon.BloodLine.init();
         com.clover.dungeon.KeyTrail.init();
         com.clover.dungeon.DungeonMapHud.init();

@@ -119,6 +119,32 @@ public final class Market implements Facts {
         }
     }
 
+    private static final String ELECTION = "https://api.hypixel.net/v2/resources/skyblock/election";
+    private static volatile boolean ezpz;
+    private static volatile long electionAt, electionTried;
+
+    /** Asks who is mayor, unless that is recent. */
+    public static void election() {
+        long now = System.currentTimeMillis();
+        if (now - electionAt < FRESH * 4 || now - electionTried < AGAIN) return;
+        electionTried = now;
+        look("election", () -> {
+            ezpz = ezpz(JsonParser.parseString(fetch(ELECTION)).getAsJsonObject());
+            electionAt = System.currentTimeMillis();
+        }, () -> { });
+    }
+
+    /** Whether the mayor or the minister gives every dungeon run 10 score more. */
+    public static boolean ezpz() { return ezpz; }
+
+    static boolean ezpz(JsonObject root) {
+        if (!(root.get("mayor") instanceof JsonObject mayor)) return false;
+        if (mayor.get("perks") instanceof JsonArray perks) for (JsonElement p : perks) if (named(p)) return true;
+        return mayor.get("minister") instanceof JsonObject minister && named(minister.get("perk"));
+    }
+
+    private static boolean named(JsonElement perk) { return perk instanceof JsonObject p && p.has("name") && p.get("name").getAsString().equals("EZPZ"); }
+
     /** Every item's cheapest auction, or an empty map until it is here. Asks for it unless it is recent. */
     static Map<String, Double> all() {
         refresh();

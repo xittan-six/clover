@@ -40,7 +40,7 @@ public final class DungeonMapHud {
     private DungeonMapHud() { }
 
     private static final String ID = "dungeon.map";
-    private static final Pattern FLOOR = Pattern.compile("The Catacombs \\(([EFM]\\d?)\\)"), SCORE = Pattern.compile("Cleared: \\d+% \\((\\d+)\\)"),
+    private static final Pattern FLOOR = Pattern.compile("The Catacombs \\(([EFM]\\d?)\\)"),
             FOUND = Pattern.compile("Secrets Found: (\\d+)$"), CRYPTS = Pattern.compile("Crypts: (\\d+)"), DEATHS = Pattern.compile("Team Deaths: (\\d+)"),
             MATE = Pattern.compile("^\\[\\d+] (?:\\[[^]]+] )?(\\w{2,16}) .*\\((\\w+)[^)]*\\)$");
     private static final Identifier ARROW = Identifier.withDefaultNamespace("textures/map/decorations/player.png");
@@ -73,7 +73,7 @@ public final class DungeonMapHud {
                 new Setting.Section("Top and bottom", "The lines above and below the map."),
                 new Setting.Toggle("Title", "\"Dungeon Map\" above the map.", () -> title, v -> title = v),
                 new Setting.Toggle("Floor", "Which floor you are on, above the map.", () -> floor, v -> floor = v),
-                new Setting.Toggle("Score", "The score of the run.", () -> score, v -> score = v),
+                new Setting.Toggle("Score", "What the run is worth, added up by Clover.", () -> score, v -> score = v),
                 new Setting.Toggle("Secrets", "How many are found, of all in the rooms that are known.", () -> secretCount, v -> secretCount = v),
                 new Setting.Toggle("Crypts", "How many are open.", () -> cryptCount, v -> cryptCount = v),
                 new Setting.Toggle("Deaths", "How often someone died.", () -> deathCount, v -> deathCount = v),
@@ -293,7 +293,7 @@ public final class DungeonMapHud {
     private static List<String[]> stats(boolean made, Layout all) {
         List<String[]> out = new ArrayList<>();
         List<String> tab = SkyBlock.tab();
-        if (score) out.add(new String[]{"Score", made ? "120" : find(SkyBlock.sidebar(), SCORE, "0")});
+        if (score) out.add(new String[]{"Score", made ? "120" : String.valueOf(DungeonScore.total())});
         if (secretCount) {
             int total = 0;
             for (Room r : all.rooms()) if (unfound || r.seen) total += r.secrets();
