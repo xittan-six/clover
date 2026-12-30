@@ -1490,7 +1490,7 @@ public final class CustomizeScreen extends Screen {
 
     private void drawPictureRow(GuiGraphicsExtractor g, int mx, int my) {
         int y = turnY() + 20, w = (rw - 28) / 3;
-        toggleButton(g, "picCut", "No background", rx + 10, y, w, 16, pictureCut, picture.cuttable, mx, my);
+        toggleButton(g, "picCut", font.width("No background") > w - 6 ? "Cut out" : "No background", rx + 10, y, w, 16, pictureCut, picture.cuttable, mx, my);
         toggleButton(g, "picFill", "Fill square", rx + 14 + w, y, w, 16, pictureFill, true, mx, my);
         button(g, "picColours", COLOURS[pictureColours] > 64 ? "All colours" : COLOURS[pictureColours] + " colours", rx + 18 + w * 2, y, w, 16, true, mx, my);
     }
