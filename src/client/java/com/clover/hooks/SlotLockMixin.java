@@ -1,12 +1,15 @@
 package com.clover.hooks;
 
+import com.clover.qol.LoadoutKeys;
 import com.clover.qol.SellList;
 import com.clover.qol.SlotLock;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -31,9 +34,20 @@ abstract class SlotLockMixin {
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void clover$keyPressed(KeyEvent event, CallbackInfoReturnable<Boolean> ci) {
-        if (SlotLock.keyPressed((AbstractContainerScreen<?>) (Object) this, event.key())
+        if (LoadoutKeys.keyPressed((AbstractContainerScreen<?>) (Object) this, event)
+                || SlotLock.keyPressed((AbstractContainerScreen<?>) (Object) this, event.key())
                 || SellList.keyPressed((AbstractContainerScreen<?>) (Object) this, event.key())) {
             ci.setReturnValue(true);
         }
+    }
+
+    @Shadow private boolean skipNextRelease;
+
+    @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
+    private void clover$mouseClicked(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> ci) {
+        if (!LoadoutKeys.mouseClicked((AbstractContainerScreen<?>) (Object) this, event)) return;
+        // Or letting go of the button would click the slot under it too, as after any other click.
+        skipNextRelease = true;
+        ci.setReturnValue(true);
     }
 }

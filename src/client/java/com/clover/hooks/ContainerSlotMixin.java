@@ -1,5 +1,6 @@
 package com.clover.hooks;
 
+import com.clover.qol.LoadoutKeys;
 import com.clover.qol.SellList;
 import com.clover.qol.SlotLock;
 import com.clover.visual.RarityOutline;
@@ -28,5 +29,6 @@ abstract class ContainerSlotMixin {
     private void clover$overSlot(GuiGraphicsExtractor g, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
         SellList.overSlot(g, slot);
         SlotLock.overSlot(g, slot);
+        LoadoutKeys.overSlot(g, slot);
     }
 }

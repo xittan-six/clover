@@ -141,6 +141,7 @@ public class CloverClient implements ClientModInitializer {
             registry.add(com.clover.storage.StorageView.module());
             registry.add(StoragePreview.module());
             registry.add(SlotLock.module());
+            registry.add(com.clover.qol.LoadoutKeys.module());
             registry.add(SellList.module());
             registry.add(com.clover.craft.RecipeHud.module());
             registry.add(com.clover.ask.AskClover.module());
@@ -197,6 +198,7 @@ public class CloverClient implements ClientModInitializer {
         com.clover.ui.Calculator.init();
         StoragePreview.init();
         SlotLock.init();
+        com.clover.qol.LoadoutKeys.init();
         SellList.init();
         com.clover.craft.RecipeHud.init();
         com.clover.ask.AskClover.init();

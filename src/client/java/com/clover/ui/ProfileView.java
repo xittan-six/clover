@@ -28,6 +28,10 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.22.0", "Loadout keys", List.of(
+                    "With /loadouts open, your hotbar keys put on the first nine loadouts of the page",
+                    "They are the hotbar keys you set in Controls, and each loadout shows its key",
+                    "Turn it off under Inventory, Loadout Keys")),
             new Release("v0.21.1", "Rotate, flip and room to read", List.of(
                     "Rotate and flip an item's texture in the customizer, under Texture",
                     "What's new scrolls, so every note shows in full",
