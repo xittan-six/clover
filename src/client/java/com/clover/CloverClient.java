@@ -158,6 +158,7 @@ public class CloverClient implements ClientModInitializer {
             registry.add(com.clover.dungeon.BloodLine.module());
             registry.add(com.clover.dungeon.KeyTrail.module());
             registry.add(com.clover.dungeon.DungeonMapHud.module());
+            com.clover.ui.TextAreas.modules().forEach(registry::add);
             registry.add(MiningHud.commissions());
             registry.add(MiningHud.powder());
             registry.add(MiningHud.forge());

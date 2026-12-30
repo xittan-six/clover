@@ -50,6 +50,7 @@ public class SettingsScreen extends Screen {
     private float shownScroll;
     private final Anim scrollAnim = new Anim();
     private int contentHeight;
+    private static final int PREVIEW_H = 62;
     private Setting.Slider dragging;
     /** The slider whose number is being typed into its box, and what has been typed so far. */
     private Setting.Slider typing;
@@ -322,6 +323,7 @@ public class SettingsScreen extends Screen {
             Setting s = entry.setting();
             int h = s instanceof Setting.Section sec ? sec.advanced() ? ADVANCED_ROW_H : SECTION_ROW_H
                     : s instanceof Setting.Note n ? noteH(n, w)
+                    : s instanceof Setting.Preview ? PREVIEW_H
                     : s instanceof Setting.Binds b ? keys.height(b, w + EDGE * 2, settingsQuery)
                     : !(s instanceof Setting.Slider) || inline(w) ? ROW_H : 48;
             if (s instanceof Setting.Section) {
@@ -593,6 +595,18 @@ public class SettingsScreen extends Screen {
                 Draw.text(g, font, line, r.x + 4, ly, Theme.muted());
                 ly += 10;
             }
+            return;
+        }
+
+        if (r.setting instanceof Setting.Preview p) {
+            int x = r.x - EDGE, w = r.w + EDGE * 2;
+            Draw.roundedRect(g, x, r.y, w, r.h, Theme.RADIUS, Draw.alpha(0xFF000000, .45f));
+            Draw.roundedRing(g, x, r.y, w, r.h, Theme.RADIUS, Theme.border());
+            // Large text ends at the edge of the box.
+            g.enableScissor(x + 1, Math.max(contentTop(), r.y + 1), x + w - 1, Math.min(contentBottom(), r.y + r.h - 1));
+            p.painter().paint(g, x, r.y, w, r.h);
+            g.disableScissor();
+            Draw.text(g, font, p.label(), r.x, r.y + 5, Theme.dim());
             return;
         }
 
@@ -965,7 +979,7 @@ public class SettingsScreen extends Screen {
         for (Row r : rows) {
             if (r.shown < .95f || r.y + r.h <= contentTop() || r.y >= contentBottom()) continue;
             if (!contains(r.x - EDGE, r.y, r.w + EDGE * 2, r.h, mx, my)) continue;
-            if (r.setting instanceof Setting.Note) return true;
+            if (r.setting instanceof Setting.Note || r.setting instanceof Setting.Preview) return true;
             if (r.setting instanceof Setting.Binds b) {
                 int x = r.x - EDGE, w = r.w + EDGE * 2, cap = keys.keyAt(x, r.y, w, mx, my);
                 if (cap != Keybinds.NONE) {

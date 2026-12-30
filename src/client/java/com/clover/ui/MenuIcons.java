@@ -113,6 +113,7 @@ final class MenuIcons {
             case "Edit HUD", "HUD" -> 9;
             case "Keybinds" -> 22;
             case "Appearance" -> 10;
+            case "Text" -> TUNE;
             case "Tools" -> 12;
             case "Visual" -> 14;
             case "Alerts" -> 21;

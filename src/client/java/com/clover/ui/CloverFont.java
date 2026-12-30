@@ -50,6 +50,22 @@ public final class CloverFont {
         return game;
     }
 
+    private static final int[] LARGE = {8, 12, 16};
+    private static final FontDescription[] BIG = {resource("text_big_8"), resource("text_big_12"), resource("text_big_16")}, BIG_BOLD = {resource("bold_big_8"), resource("bold_big_12"), resource("bold_big_16")};
+
+    static FontDescription text(int pixels) { return pixels > MAX ? BIG[large(pixels)] : TEXTS[Math.max(1, pixels) - 1]; }
+    static FontDescription bold(int pixels) { return pixels > MAX ? BIG_BOLD[large(pixels)] : BOLDS[Math.max(1, pixels) - 1]; }
+    static FontDescription gameCut(int pixels) { return GAMES[Math.clamp(pixels, 1, MAX) - 1]; }
+    private static int large(int pixels) { return pixels <= LARGE[0] ? 0 : pixels <= LARGE[1] ? 1 : 2; }
+
+    /** For one of Clover's fonts, how many pixels to a unit it is cut for. 0 for any other. */
+    static int pixels(Font f) {
+        if (f == null) return 0;
+        if (f == font) return guiScale();
+        for (int i = 0; i < MAX; i++) if (f == FIXED[i]) return i + 1;
+        return 0;
+    }
+
     private static final Font[] FIXED = new Font[MAX];
 
     /** Clover's letters for text drawn at this many screen pixels to a unit, whatever the GUI scale. */

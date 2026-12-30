@@ -100,6 +100,15 @@ public final class Alert {
     }
 
     public static void draw(GuiGraphicsExtractor g) {
+        com.clover.ui.TextAreas.push(com.clover.ui.TextAreas.Area.ALERTS);
+        try {
+            all(g);
+        } finally {
+            com.clover.ui.TextAreas.pop();
+        }
+    }
+
+    private static void all(GuiGraphicsExtractor g) {
         if (text == null) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.gui.hud.isHidden()) return;

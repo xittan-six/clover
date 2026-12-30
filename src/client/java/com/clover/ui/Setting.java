@@ -212,6 +212,16 @@ public sealed interface Setting {
         }
     }
 
+    /** Not a control - a box the page draws something live in, such as the text it is about. */
+    record Preview(String label, Painter painter) implements Setting {
+        public interface Painter { void paint(net.minecraft.client.gui.GuiGraphicsExtractor g, int x, int y, int w, int h); }
+
+        @Override
+        public String description() {
+            return "";
+        }
+    }
+
     /**
      * A command with a key: a text field you type the command into, the key chip
      * beside it, and a remove button. The only setting that is a text field, and the

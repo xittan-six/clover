@@ -79,6 +79,7 @@ public final class FeatureCatalog {
         c.single("visual.enderNodes", "The End");
         c.single("rift.guide", "Rift");
         c.single("events.beachBall", "Year of the Seal");
+        for (TextAreas.Area a : TextAreas.Area.values()) c.single(a.id(), "Text");
         c.finish(List.of("hud.stats", "visual.gifs", "hud.cooldowns", "alerts", "storage.preview"));
     }
 

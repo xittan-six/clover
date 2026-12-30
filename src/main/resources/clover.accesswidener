@@ -53,3 +53,13 @@ accessible	field	net/minecraft/client/renderer/rendertype/RenderSetup	forceSolid
 # A repainted item keeps its model's place in the hand and swaps only what is drawn there.
 accessible	field	net/minecraft/client/renderer/item/ItemStackRenderState	activeLayerCount	I
 accessible	field	net/minecraft/client/renderer/item/ItemStackRenderState	layers	[Lnet/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState;
+
+# Text is changed for each part of the screen on its way there.
+accessible	field	net/minecraft/client/renderer/state/gui/GuiTextRenderState	font	Lnet/minecraft/client/gui/Font;
+accessible	field	net/minecraft/client/renderer/state/gui/GuiTextRenderState	text	Lnet/minecraft/util/FormattedCharSequence;
+accessible	field	net/minecraft/client/renderer/state/gui/GuiTextRenderState	x	I
+accessible	field	net/minecraft/client/renderer/state/gui/GuiTextRenderState	y	I
+accessible	field	net/minecraft/client/renderer/state/gui/GuiTextRenderState	color	I
+accessible	field	net/minecraft/client/renderer/state/gui/GuiTextRenderState	backgroundColor	I
+accessible	field	net/minecraft/client/renderer/state/gui/GuiTextRenderState	dropShadow	Z
+accessible	field	net/minecraft/client/renderer/state/gui/GuiTextRenderState	includeEmpty	Z

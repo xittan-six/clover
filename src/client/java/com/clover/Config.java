@@ -69,6 +69,7 @@ public final class Config {
         com.clover.qol.CommandBinds.load(p);
         com.clover.hud.ChatAlerts.load(p);
         com.clover.ask.AskClover.load(p);
+        com.clover.ui.TextAreas.load(p);
         for (String id : com.clover.hud.HudLayout.ids()) {
             String ss = p.getProperty("hud." + id + ".scale");
             if (ss != null) {
@@ -148,6 +149,7 @@ public final class Config {
     // ── save ──────────────────────────────────────────────────────────────────
 
     public static void save(ModuleRegistry registry) {
+        com.clover.ui.TextAreas.saving();
         Properties p = new Properties();
         p.setProperty("configVersion", String.valueOf(VERSION));
         registry.saveBrowserState(p);
@@ -168,6 +170,7 @@ public final class Config {
         com.clover.qol.CommandBinds.save(p);
         com.clover.hud.ChatAlerts.save(p);
         com.clover.ask.AskClover.save(p);
+        com.clover.ui.TextAreas.save(p);
         com.clover.hud.HudLayout.saveExtras(p);
         com.clover.hud.HudLayout.scales().forEach((id, s) -> p.setProperty("hud." + id + ".scale", String.valueOf(s)));
         for (String id : com.clover.hud.HudLayout.ids()) {

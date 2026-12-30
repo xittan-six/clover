@@ -158,6 +158,9 @@ public final class Sidebar {
 
     // -- drawing -------------------------------------------------------------------------
 
+    /** Whether the scoreboard is Clover's. */
+    public static boolean draws() { return enabled; }
+
     /** From ScoreboardMixin. True when the game should not draw its own. */
     public static boolean draw(GuiGraphicsExtractor g, Objective shown) {
         if (!enabled) return false;

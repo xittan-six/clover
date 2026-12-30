@@ -170,6 +170,7 @@ public final class HudLayout {
         float oldOpacity = Draw.opacity(Draw.opacity() * st.opacity());
         boolean oldFlat = Draw.flat(st.shadow() ? Draw.flat() : true);
         int[] drawn;
+        com.clover.ui.TextAreas.push(id.equals("hud.scoreboard") ? com.clover.ui.TextAreas.Area.SCOREBOARD : com.clover.ui.TextAreas.Area.HUD, id);
         try {
             if (st.background() == 1) Draw.roundedRect(g, x - 3, y - 3, w + 6, h + 6, Theme.RADIUS_SM, Draw.alpha(0xFF000000, .55f));
             else if (st.background() == 2) {
@@ -189,6 +190,7 @@ public final class HudLayout {
                 pose.popMatrix();
             }
         } finally {
+            com.clover.ui.TextAreas.pop();
             Draw.opacity(oldOpacity);
             Draw.flat(oldFlat);
         }
@@ -204,7 +206,13 @@ public final class HudLayout {
         Element e = ELEMENTS.get(id);
         if (e == null) return new int[]{8, 8};
         float s = scale(id);
-        int[] size = e.renderer().draw(null, font, 0, 0, true);
+        com.clover.ui.TextAreas.push(id.equals("hud.scoreboard") ? com.clover.ui.TextAreas.Area.SCOREBOARD : com.clover.ui.TextAreas.Area.HUD, id);
+        int[] size;
+        try {
+            size = e.renderer().draw(null, font, 0, 0, true);
+        } finally {
+            com.clover.ui.TextAreas.pop();
+        }
         return new int[]{Math.max(8, Math.round(size[0] * s)), Math.max(8, Math.round(size[1] * s))};
     }
 

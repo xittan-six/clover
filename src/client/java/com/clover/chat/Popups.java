@@ -61,6 +61,15 @@ public final class Popups {
     }
 
     public static void draw(GuiGraphicsExtractor g) {
+        com.clover.ui.TextAreas.push(com.clover.ui.TextAreas.Area.MESSAGES);
+        try {
+            all(g);
+        } finally {
+            com.clover.ui.TextAreas.pop();
+        }
+    }
+
+    private static void all(GuiGraphicsExtractor g) {
         if (LIVE.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         LIVE.removeIf(p -> p.done() || mc.gui.screen() instanceof MessagesScreen s && s.reading(p.in));

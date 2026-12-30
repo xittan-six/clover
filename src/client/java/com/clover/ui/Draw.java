@@ -394,11 +394,13 @@ public final class Draw {
             styledIn = language;
             styledAt = scale;
         }
-        Styled out = cache.get(s);
+        // One set for each way it is measured.
+        String key = TextAreas.key(font) + s;
+        Styled out = cache.get(key);
         if (out == null) {
             if (cache.size() >= 1024) cache.clear();
             var c = net.minecraft.network.chat.Component.literal(s).withStyle(style -> style.withFont(face));
-            cache.put(s, out = new Styled(language.getVisualOrder(c), font.width(c)));
+            cache.put(key, out = new Styled(language.getVisualOrder(c), font.width(c)));
         }
         return out;
     }

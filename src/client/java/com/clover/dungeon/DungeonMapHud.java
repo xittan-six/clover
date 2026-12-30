@@ -398,7 +398,7 @@ public final class DungeonMapHud {
 
     /** Words over as many lines as makes them largest. Letters are only smooth at whole screen pixels, so only those sizes are used. */
     private static Lines fitted(String name, String under, int w, int h, int most) {
-        return FITTED.computeIfAbsent(name + "|" + under + "|" + w + "|" + h + "|" + most + "|" + pixels(), key -> {
+        return FITTED.computeIfAbsent(com.clover.ui.TextAreas.key(CloverFont.get()) + name + "|" + under + "|" + w + "|" + h + "|" + most + "|" + pixels(), key -> {
             if (FITTED.size() > 400) FITTED.clear();
             float scale = pixels();
             // Below half of the game's size nobody can read it: then it may stand over the edge a little.
