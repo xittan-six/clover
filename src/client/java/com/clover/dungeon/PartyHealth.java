@@ -86,7 +86,7 @@ public final class PartyHealth {
     }
 
     public static void init() {
-        Hud.add(ID, "Party Health", .01f, .3f, () -> enabled && !party.isEmpty(), PartyHealth::draw);
+        Hud.add(ID, "Party Health", .99f, .02f, () -> enabled && !party.isEmpty(), PartyHealth::draw);
         HudLayout.sideways(ID, () -> party.isEmpty() ? Samples.PARTY.size() : party.size());
         ClientTickEvents.END_CLIENT_TICK.register(PartyHealth::tick);
     }

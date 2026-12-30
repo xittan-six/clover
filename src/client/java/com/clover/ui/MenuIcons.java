@@ -76,7 +76,7 @@ final class MenuIcons {
             case "hud.stats" -> GAUGE;
             case "clover.updates" -> BROADCAST;
             case "tools.ask" -> SEARCH;
-            case "inventory.calculator" -> GRID;
+            case "inventory.calculator", "dungeon.map" -> GRID;
             case "visual.gifs" -> SPARKLES;
             case "hud.armor", "visual.rarity", "inventory.armorHex" -> SHIRT;
             case "hud.pet" -> FLAME;
@@ -89,7 +89,7 @@ final class MenuIcons {
             case "chat.drops", "tools.talismans", "tools.museum" -> STAR;
             case "alerts" -> BELL;
             case "chat.messages" -> CHAT;
-            case "mining.puzzler", "dungeon.bloodLine" -> CROSSHAIR;
+            case "mining.puzzler", "dungeon.bloodLine", "dungeon.keyTrail" -> CROSSHAIR;
             case "hud.commissions", "inventory.recipes" -> SCROLL;
             case "inventory.style" -> PALETTE;
             case "hud.forge" -> WRENCH;

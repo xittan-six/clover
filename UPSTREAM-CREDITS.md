@@ -27,3 +27,6 @@ Rift Guide menu and the mobs' head skins (`rift/heads.json`) were checked agains
 (https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO). Both are under the MIT License; see
 `LICENSES/SkyHanni-REPO-MIT.txt` and `LICENSES/NotEnoughUpdates-REPO-MIT.txt`. The guide's steps were
 written for Clover, with facts from the Hypixel SkyBlock Wiki.
+
+The dungeon map's list of rooms (`clover_dungeon/rooms.txt`) and the way a room is recognised by the blocks in its middle
+are from Odin (https://github.com/odtheking/Odin), under the BSD 3-Clause License; see `LICENSES/Odin-BSD-3-Clause.txt`.

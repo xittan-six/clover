@@ -156,6 +156,8 @@ public class CloverClient implements ClientModInitializer {
             registry.add(com.clover.events.BeachBallHelper.module());
             registry.add(com.clover.dungeon.PartyHealth.module());
             registry.add(com.clover.dungeon.BloodLine.module());
+            registry.add(com.clover.dungeon.KeyTrail.module());
+            registry.add(com.clover.dungeon.DungeonMapHud.module());
             registry.add(MiningHud.commissions());
             registry.add(MiningHud.powder());
             registry.add(MiningHud.forge());
@@ -215,6 +217,8 @@ public class CloverClient implements ClientModInitializer {
         com.clover.storage.Equipment.init();
         com.clover.dungeon.PartyHealth.init();
         com.clover.dungeon.BloodLine.init();
+        com.clover.dungeon.KeyTrail.init();
+        com.clover.dungeon.DungeonMapHud.init();
         MiningHud.init();
         com.clover.mining.RaffleTickets.init();
         com.clover.mining.DwarvenKings.init();

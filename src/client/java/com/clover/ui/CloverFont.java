@@ -50,7 +50,22 @@ public final class CloverFont {
         return game;
     }
 
-    static int guiScale() {
+    private static final Font[] FIXED = new Font[MAX];
+
+    /** Clover's letters for text drawn at this many screen pixels to a unit, whatever the GUI scale. */
+    public static Font at(int pixels) {
+        int i = Math.clamp(pixels, 1, MAX) - 1;
+        if (FIXED[i] == null) {
+            Font.Provider vanilla = Minecraft.getInstance().font.provider;
+            FIXED[i] = new Font(new Font.Provider() {
+                @Override public GlyphSource glyphs(FontDescription wanted) { return vanilla.glyphs(wanted.equals(FontDescription.DEFAULT) ? TEXTS[i] : wanted.equals(BOLD) ? BOLDS[i] : wanted); }
+                @Override public EffectGlyph effect() { return vanilla.effect(); }
+            });
+        }
+        return FIXED[i];
+    }
+
+    public static int guiScale() {
         return Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
     }
 
