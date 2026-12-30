@@ -101,7 +101,7 @@ you see and how they look. It shows rooms you haven't found yet, which Hypixel m
 Room names come from [Odin](https://github.com/odtheking/Odin).
 
 ## Key Trail
-When your party picks up a Wither Key or the Blood Key, a trail on the floor leads you to its door, and Key Popup says who has it.
+When your party picks up a Wither Key or the Blood Key, a trail on the floor leads you to its door, and Key Popup shows big text.
 The trail can lead to a door your own map doesn't show yet, which Hypixel may not allow; "Doors not on your map yet" turns that off.
 
 ## Dungeon Score

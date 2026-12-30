@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
 public final class KeyTrail {
     private KeyTrail() { }
 
-    private static final Pattern PICKED = Pattern.compile("^(?:(?:\\[[^]]+] )?(?<who>\\w{1,16}) has obtained|A) (?<key>Wither|Blood) Key(?:!| was picked up!)$|^RIGHT CLICK on (?:a|the) (?<door>WITHER|BLOOD) door to open it\\. .+", Pattern.CASE_INSENSITIVE),
+    private static final Pattern PICKED = Pattern.compile("^(?:(?:\\[[^]]+] )?\\w{1,16} has obtained|A) (?<key>Wither|Blood) Key(?:!| was picked up!)$|^RIGHT CLICK on (?:a|the) (?<door>WITHER|BLOOD) door to open it\\. .+", Pattern.CASE_INSENSITIVE),
             OPENED = Pattern.compile("^(?:\\[[^]]+] )?\\w{1,16} opened a WITHER door!$"), BOSS = Pattern.compile("^\\[BOSS] (?!The Watcher)[^:]+: .+");
     private static final int EVERY = 4;
     /** One key can be told of in two lines. */
@@ -86,7 +86,7 @@ public final class KeyTrail {
 
     // -- the popup --------------------------------------------------------------------------
 
-    private static boolean pops = true, popWither = true, popBlood = true, popWho = true, popSound = true;
+    private static boolean pops = true, popWither = true, popBlood = true, popSound = true;
     private static double popSeconds = 2.5, popSize = 100;
 
     public static Module popup() {
@@ -94,18 +94,16 @@ public final class KeyTrail {
                 () -> pops, v -> pops = v, List.of(
                 new Setting.Toggle("Wither Key", "When someone picks up a Wither Key.", () -> popWither, v -> popWither = v),
                 new Setting.Toggle("Blood Key", "When someone picks up the Blood Key.", () -> popBlood, v -> popBlood = v),
-                new Setting.Toggle("Who has it", "The player's name under it.", () -> popWho, v -> popWho = v),
                 new Setting.Toggle("Sound", "A ping with the text.", () -> popSound, v -> popSound = v),
                 new Setting.Slider("Time", "How long the text stays.", 1, 6, .5, () -> popSeconds, v -> popSeconds = v, "s"),
                 new Setting.Slider("Size", "How big the text is.", 50, 160, 10, () -> popSize, v -> popSize = v, "%"),
                 new Setting.Note("Colours", () -> "The text has the colours of Key Trail. Its font is under Text, Alerts.")));
     }
 
-    private static void popup(Key k, String who) {
+    private static void popup(Key k) {
         var mc = Minecraft.getInstance();
         if (!pops || mc.player == null || !SkyBlock.here() || !DungeonMap.inside() || !(k == BLOOD ? popBlood : popWither)) return;
-        String sub = who == null || !popWho ? "Picked up" : who.equalsIgnoreCase(mc.getUser().getName()) ? "You have it" : who + " has it";
-        Alert.show(k == BLOOD ? "BLOOD KEY" : "WITHER KEY", sub, Setting.Color.live(k.colour), (float) popSize / 100, popSeconds);
+        Alert.show(k == BLOOD ? "BLOOD KEY" : "WITHER KEY", "", Setting.Color.live(k.colour), (float) popSize / 100, popSeconds);
         if (popSound) mc.player.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1f, k == BLOOD ? 1.2f : 1.6f);
     }
 
@@ -123,7 +121,7 @@ public final class KeyTrail {
             Key k = (m.group("key") == null ? m.group("door") : m.group("key")).equalsIgnoreCase("Blood") ? BLOOD : WITHER;
             if (now - k.pickedAt > SAME_MS) {
                 k.held++;
-                popup(k, m.group("who"));
+                popup(k);
             }
             k.pickedAt = now;
             hurry = true;
