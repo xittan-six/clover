@@ -3,7 +3,7 @@
 A Hypixel Skyblock client mod for Minecraft 26.3 on Fabric, built from Goopendium. It shows
 information and changes how things look: mining, pet and armor readouts, ability
 cooldowns, storage previews, Ender Node glow, a guide through the whole Rift, an item customizer, alerts and visual options. It has no gameplay
-automation other than Auto Sell, which is off by default, and shows no mobs, players or items through walls, except the tickets of the Dwarven Mines raffle and the marker of the Blood Room, which have a switch. It has nothing tied to dragsim.co.
+automation other than Auto Sell, which is off by default, and shows no mobs, players or items through walls, except the tickets of the Dwarven Mines raffle, the marker of the Blood Room and the rooms on the Dungeon Map you haven't found, which each have a switch. It has nothing tied to dragsim.co.
 
 What Hypixel writes in chat, menus and the tab list was taken from public sources, so a
 readout can go quiet if Hypixel rewords something.
@@ -94,6 +94,18 @@ It shows beside your inventory too. The Enchanted button in the browser stops at
 In a dungeon, each teammate gets a row with their health, and it turns red with a warning when they are low.
 It reads the health Hypixel already puts on the sidebar. Hypixel doesn't say what a teammate's full health is,
 so a bar is full at the most they had this run. You can move it and lay it out sideways in Edit HUD.
+
+## Dungeon Map
+Draws every room with its name as soon as the dungeon has loaded, before the run starts. Dungeons > Dungeon Map sets which parts
+you see and how they look. It shows rooms you haven't found yet, which Hypixel may not allow; "Rooms you haven't found" turns that off.
+Room names come from [Odin](https://github.com/odtheking/Odin).
+
+## Key Trail
+When your party picks up a Wither Key or the Blood Key, a trail on the floor leads you to its door.
+
+## Text
+The Text tab changes the font, size, colour, shadow and see-through setting of 18 areas of the screen, each on its own: chat, the
+scoreboard, titles, tooltips, menus, Clover's windows and more. HUD also lets you pick one readout and give it its own look.
 
 ## Blood Room Trail
 Once your dungeon score is 300, counting the Blood Room and the boss as done, a trail on the floor leads you to the Blood Room,

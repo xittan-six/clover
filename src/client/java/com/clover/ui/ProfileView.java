@@ -28,6 +28,14 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.23.0", "A dungeon map, and text your way", List.of(
+                    "A dungeon map with every room's name, drawn as soon as the dungeon has loaded",
+                    "Show or hide each part of it, and set its size, colours and names, under Dungeons, Dungeon Map",
+                    "Pick up a Wither Key or the Blood Key and a trail on the floor leads you to its door",
+                    "Text has its own tab: font, size, colour and more for chat, the scoreboard, tooltips, menus and 14 other areas",
+                    "Every readout on your screen can have a look of its own too",
+                    "/ask has a compact window you can drag, and keep small with the Compact button",
+                    "Party Health starts at the top right now, so the map has the top left")),
             new Release("v0.22.1", "Your own 16x16 textures", List.of(
                     "A picture that is 16x16 already goes on an item exactly as it is, background, colours and all",
                     "So does one that was only made bigger")),
