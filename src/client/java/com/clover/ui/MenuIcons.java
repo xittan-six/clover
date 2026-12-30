@@ -8,13 +8,15 @@ import net.minecraft.resources.Identifier;
 final class MenuIcons {
     private MenuIcons() { }
     private static final Identifier ATLAS = Identifier.fromNamespaceAndPath("clover", "textures/gui/navigation.png");
-    private static final int CELL = 128, COUNT = 38;
+    private static final int CELL = 128, COUNT = 39;
 
     /** Atlas cells by meaning, for callers that are not picking by category. */
     static final int GRID = 0, STAR = 1, SWORDS = 2, EYE = 3, CASTLE = 4, PICKAXE = 5, ARCHIVE = 6, CHAT = 7,
             SLIDERS = 8, MOVE = 9, PALETTE = 10, CROSSHAIR = 11, WRENCH = 12, SHIRT = 13, SPARKLES = 14, BOT = 15,
             SEARCH = 20, BELL = 21, KEYBOARD = 22, BROADCAST = 23, SCROLL = 24, BONE = 25, MUSIC = 26, USER = 27, CLOCK = 28, CALENDAR = 29, FLAME = 30,
-            PLAY = 31, SERVER = 32, MOUSE = 33, GAUGE = 34, CLOVER = 35, CHART = 36, TUNE = 37;
+            PLAY = 31, SERVER = 32, MOUSE = 33, GAUGE = 34, CLOVER = 35, CHART = 36, TUNE = 37,
+            /** The one cell with its own colours: a crack in the sky. */
+            RIFT = 38;
 
     static void icon(GuiGraphicsExtractor g, int index, int x, int y, int color) {
         icon(g, index, x, y, 12, color);
@@ -23,6 +25,11 @@ final class MenuIcons {
     static void icon(GuiGraphicsExtractor g, int index, int x, int y, int size, int color) {
         color = Draw.faded(color);
         if (color >>> 24 == 0) return;
+        if (index == RIFT) {
+            // Finer than the line drawings beside it, so it stands a little larger.
+            color |= 0x00FFFFFF;
+            x--; y--; size += 2;
+        }
         g.blit(RenderPipelines.GUI_TEXTURED, ATLAS, x, y, (float) index * CELL, 0f,
                 size, size, CELL, CELL, CELL * COUNT, CELL, color);
     }
@@ -98,7 +105,7 @@ final class MenuIcons {
             case "Mining" -> 5;
             case "Dungeons" -> 25;
             case "The End" -> EYE;
-            case "Rift" -> MOVE;
+            case "Rift" -> RIFT;
             case "Year of the Seal" -> CALENDAR;
             case "Storage", "Inventory" -> 6;
             case "Chat", "Chat & Alerts" -> 7;

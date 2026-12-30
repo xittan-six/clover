@@ -28,11 +28,21 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.21.1", "Room to read", List.of(
+                    "What's new scrolls, so every note shows in full",
+                    "Scroll along the versions, or use the arrows, to read back to the very first one",
+                    "The Rift tab has a rift of its own")),
             new Release("v0.21.0", "Messages, groups and the Blood Room", List.of(
-                    "Type /messages to text friends who have Clover, alone or in groups",
+                    "Type /messages to text friends who have Clover, alone or in groups of up to 16",
                     "New messages, pictures and GIFs pop up at the bottom right",
-                    "A trail leads you to the Blood Room once your dungeon score is 300",
-                    "The block the Puzzler wants you to mine lights up in the Dwarven Mines")),
+                    "Send a picture or GIF from a file, by dropping or pasting it, or with a link to a GIF",
+                    "Only friends and players in your groups can write to you, and you can block anyone",
+                    "A trail takes the shortest walk to the Blood Room once your dungeon score is 300",
+                    "The block the Puzzler wants you to mine lights up in the Dwarven Mines",
+                    "Auto Sell sells your list while /trades or /boostercookiemenu is open. It is off by default, because Hypixel can ban for it",
+                    "Copy look and Paste look put one item's look on another in the customizer",
+                    "Turn any picture into a 16x16 texture for an item",
+                    "Ask answers from the SkyBlock wiki too, and /ask wiki Kuudra reads a page in the game")),
             new Release("v0.20.6", "Runes in first person", List.of(
                     "Your own runes no longer play in first person, only in third person",
                     "Own runes in first person, in the Customizer settings, brings them back")),
@@ -175,7 +185,15 @@ final class ProfileView {
 
     private final ModuleRegistry registry;
     private final Anim[] tiles = new Anim[5], rows = new Anim[4], chips = new Anim[RELEASES.size()];
+    /** The notes card's version tags, and the lines under them. */
+    private static final int CHIP_Y = 23, CHIP_H = 15, BODY_Y = 60, BODY_H = FOOT_H - BODY_Y - 7, LINE = 11, NOTE_GAP = 3;
     private int release;
+    /** Where the notes and the row of versions are going; the anims chase them. */
+    private int noteScroll, noteMax, chipScroll;
+    private final Anim noteAnim = new Anim(), chipAnim = new Anim(), noteBar = new Anim(0), newer = new Anim(0), older = new Anim(0);
+    /** Units below the thumb's top where a drag took hold, or -1. */
+    private int noteGrab = -1;
+    private long wheelAt;
     private long shownAt = System.nanoTime();
 
     ProfileView(ModuleRegistry registry) {
@@ -349,36 +367,125 @@ final class ProfileView {
         Draw.textBold(g, font, sum, Math.round(cx) - Draw.boldWidth(font, sum) / 2, Math.round(cy) - 4, Theme.text());
     }
 
-    private static int chipX(Font font, int x, int i) {
-        int cx = x + PAD;
-        for (int k = 0; k < i; k++) cx += font.width(RELEASES.get(k).version()) + 16;
-        return cx;
+    private static int chipW(Font font, int i) { return font.width(RELEASES.get(i).version()) + 12; }
+
+    /** Where a version's tag starts, from the left end of the row. */
+    private static int chipX(Font font, int i) {
+        int at = 0;
+        for (int k = 0; k < i; k++) at += chipW(font, k) + 4;
+        return at;
     }
 
-    /** How many version tags fit across the card, newest first. */
-    private static int chipsShown(Font font, int w) {
-        int n = 1;
-        while (n < RELEASES.size() && chipX(font, 0, n) + font.width(RELEASES.get(n).version()) + 12 <= w - PAD) n++;
-        return n;
+    private static int chipMax(Font font, int w) { return Math.max(0, chipX(font, RELEASES.size()) - 4 - (w - PAD * 2)); }
+
+    /** Read another version, and bring its tag and a bit of the next one into the row. */
+    private void read(Font font, int w, int i) {
+        i = Math.max(0, Math.min(RELEASES.size() - 1, i));
+        if (i != release) {
+            release = i;
+            noteScroll = 0;
+            noteAnim.set(0);
+        }
+        int at = chipX(font, i), room = w - PAD * 2;
+        if (at - 24 < chipScroll) chipScroll = at - 24;
+        if (at + chipW(font, i) + 24 > chipScroll + room) chipScroll = at + chipW(font, i) + 24 - room;
+        chipScroll = Math.max(0, Math.min(chipScroll, chipMax(font, w)));
     }
+
+    private static int stepX(int x, int w, boolean older) { return x + w - PAD - (older ? 14 : 31); }
 
     private void notes(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my) {
         Chrome.card(g, x, y, w, FOOT_H, 0);
         Draw.textBold(g, font, "What's new", x + PAD, y + 9, Theme.text());
-        for (int i = 0, n = chipsShown(font, w); i < n; i++) {
-            String v = RELEASES.get(i).version();
-            int cx = chipX(font, x, i), cw = font.width(v) + 12;
-            float h = chips[i].to(Chrome.contains(cx, y + 23, cw, 15, mx, my) ? 1 : 0, Theme.EASE_FAST);
-            Draw.roundedRect(g, cx, y + 23, cw, 15, Theme.RADIUS_SM,
-                    i == release ? Draw.alpha(Theme.accent(), .24f) : Draw.alpha(Theme.hover(), .4f + .4f * h));
-            Draw.text(g, font, v, cx + 6, y + 27, i == release ? Theme.accent() : Draw.lerp(Theme.muted(), Theme.text(), h));
-        }
+        step(g, stepX(x, w, false), y + 5, MenuIcons.Arrow.LEFT, newer, release > 0, mx, my);
+        step(g, stepX(x, w, true), y + 5, MenuIcons.Arrow.RIGHT, older, release < RELEASES.size() - 1, mx, my);
+
+        int left = x + PAD, room = w - PAD * 2;
+        chipScroll = Math.max(0, Math.min(chipScroll, chipMax(font, w)));
+        int row = left - Math.round(chipAnim.glide(chipScroll, Theme.GLIDE_MS));
+        boolean over = Chrome.contains(left, y + CHIP_Y, room, CHIP_H, mx, my);
+        g.enableScissor(left, y + CHIP_Y, left + room, y + CHIP_Y + CHIP_H);
+        try {
+            for (int i = 0, cx = row; i < RELEASES.size() && cx < left + room; i++) {
+                int cw = chipW(font, i);
+                if (cx + cw > left) {
+                    String v = RELEASES.get(i).version();
+                    float h = chips[i].to(over && mx >= cx && mx < cx + cw ? 1 : 0, Theme.EASE_FAST);
+                    Draw.roundedRect(g, cx, y + CHIP_Y, cw, CHIP_H, Theme.RADIUS_SM,
+                            i == release ? Draw.alpha(Theme.accent(), .24f) : Draw.alpha(Theme.hover(), .4f + .4f * h));
+                    Draw.text(g, font, v, cx + 6, y + CHIP_Y + 4, i == release ? Theme.accent() : Draw.lerp(Theme.muted(), Theme.text(), h));
+                }
+                cx += cw + 4;
+            }
+        } finally { g.disableScissor(); }
+
         Release r = RELEASES.get(release);
-        Draw.textBold(g, font, r.title(), x + PAD, y + 47, Theme.text());
-        for (int i = 0; i < r.notes().size(); i++) {
-            Draw.leaf(g, x + PAD + 3, y + 64 + i * 13, 7, Theme.accent());
-            Draw.text(g, font, Draw.fit(font, r.notes().get(i), w - PAD * 2 - 12), x + PAD + 12, y + 61 + i * 13, Theme.muted());
+        Draw.textBold(g, font, Draw.fitBold(font, r.title(), room), left, y + 47, Theme.text());
+        List<List<String>> notes = new ArrayList<>();
+        int tall = -NOTE_GAP;
+        for (String note : r.notes()) {
+            List<String> lines = Draw.wrap(font, note, room - 18, 12);
+            notes.add(lines);
+            tall += lines.size() * LINE + NOTE_GAP;
         }
+        noteMax = Math.max(0, tall - BODY_H);
+        noteScroll = Math.max(0, Math.min(noteScroll, noteMax));
+        float shown = noteGrab >= 0 ? noteScroll : noteAnim.glide(noteScroll, Theme.GLIDE_MS);
+        if (noteGrab >= 0) noteAnim.set(noteScroll);
+        int top = y + BODY_Y, ly = top + 1 - Math.round(shown);
+        g.enableScissor(left, top, left + room - 6, top + BODY_H);
+        try {
+            for (List<String> lines : notes) {
+                if (ly + lines.size() * LINE > top && ly < top + BODY_H) {
+                    Draw.leaf(g, left + 3, ly + 3, 7, Theme.accent());
+                    for (int k = 0; k < lines.size(); k++) Draw.text(g, font, lines.get(k), left + 12, ly + k * LINE, Theme.muted());
+                }
+                ly += lines.size() * LINE + NOTE_GAP;
+            }
+        } finally { g.disableScissor(); }
+        if (noteMax > 0) {
+            float hot = noteBar.to(noteGrab >= 0 || overNoteBar(x, y, w, mx, my) ? 1 : 0, Theme.EASE_FAST);
+            Draw.scrollbar(g, noteBarX(x, w), top, BODY_H, noteMax, shown, hot);
+        }
+    }
+
+    private static void step(GuiGraphicsExtractor g, int x, int y, MenuIcons.Arrow arrow, Anim anim, boolean can, int mx, int my) {
+        float h = anim.to(can && Chrome.contains(x, y, 14, 14, mx, my) ? 1 : 0, Theme.EASE_FAST);
+        Draw.roundedRect(g, x, y, 14, 14, Theme.RADIUS_SM, Draw.alpha(Theme.hover(), can ? .4f + .4f * h : .18f));
+        MenuIcons.arrow(g, x + 1, y + 1, arrow, can ? Draw.lerp(Theme.muted(), Theme.text(), h) : Draw.alpha(Theme.dim(), .5f));
+    }
+
+    private static int noteBarX(int x, int w) { return x + w - PAD - 2; }
+
+    private boolean overNoteBar(int x, int y, int w, int mx, int my) {
+        return noteMax > 0 && Chrome.contains(noteBarX(x, w) - 3, y + BODY_Y, 9, BODY_H, mx, my);
+    }
+
+    /** The wheel over What's new: along the versions on their row, through the notes below. False leaves it to the page. */
+    boolean scrolled(Font font, int x, int y, int w, double mx, double my, double by) {
+        int ny = notesY(y, w), cw = left(w);
+        if (!Chrome.contains(x, ny, cw, FOOT_H, mx, my)) return false;
+        boolean versions = my >= ny + CHIP_Y - 2 && my < ny + CHIP_Y + CHIP_H + 2;
+        int was = versions ? chipScroll : noteScroll, max = versions ? chipMax(font, cw) : noteMax;
+        int now = Math.max(0, Math.min(max, was + (int) Math.round(-by * (versions ? 60 : LINE * 2))));
+        if (versions) chipScroll = now; else noteScroll = now;
+        long at = System.nanoTime();
+        // A turn of the wheel that reaches the end stops there instead of running on into the page.
+        if (now == was && at - wheelAt > 400_000_000L) return false;
+        wheelAt = at;
+        return true;
+    }
+
+    boolean dragged(int y, int w, int my) {
+        if (noteGrab < 0) return false;
+        noteScroll = Draw.scrollFromThumb(notesY(y, w) + BODY_Y, BODY_H, noteMax, my, noteGrab);
+        return true;
+    }
+
+    boolean released() {
+        boolean was = noteGrab >= 0;
+        noteGrab = -1;
+        return was;
     }
 
     private void setup(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my) {
@@ -402,8 +509,20 @@ final class ProfileView {
 
     /** What a click on the page asks for. */
     Go click(Font font, int x, int y, int w, int mx, int my) {
-        for (int i = 0, n = chipsShown(font, left(w)); i < n; i++)
-            if (Chrome.contains(chipX(font, x, i), notesY(y, w) + 23, font.width(RELEASES.get(i).version()) + 12, 15, mx, my)) release = i;
+        int ny = notesY(y, w), cw = left(w);
+        if (Chrome.contains(stepX(x, cw, false), ny + 5, 14, 14, mx, my)) read(font, cw, release - 1);
+        else if (Chrome.contains(stepX(x, cw, true), ny + 5, 14, 14, mx, my)) read(font, cw, release + 1);
+        else if (Chrome.contains(x + PAD, ny + CHIP_Y, cw - PAD * 2, CHIP_H, mx, my)) {
+            int at = mx - x - PAD + chipScroll;
+            for (int i = 0; i < RELEASES.size(); i++) {
+                int from = chipX(font, i);
+                if (at >= from && at < from + chipW(font, i)) { read(font, cw, i); break; }
+            }
+        } else if (overNoteBar(x, ny, cw, mx, my)) {
+            int thumb = Draw.scrollThumb(BODY_H, noteMax), top = Draw.scrollbar(null, 0, ny + BODY_Y, BODY_H, noteMax, noteScroll, 0);
+            noteGrab = my >= top && my < top + thumb ? my - top : thumb / 2;
+            dragged(y, w, my);
+        }
         Go[] go = {Go.APPEARANCE, Go.KEYBINDS, Go.HUD, Go.FEATURES};
         for (int i = 0; i < go.length; i++)
             if (Chrome.contains(mixX(x, w) + 6, setupY(y, w) + 36 + i * (ROW + 3), sideW(w) - 12, ROW, mx, my)) return go[i];

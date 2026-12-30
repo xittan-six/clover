@@ -1148,6 +1148,7 @@ public class CloverScreen extends Screen {
             jumpTo(Draw.scrollFromThumb(contentTop() + 4, barTrack(), maxScroll(), (int) event.y(), barGrab));
             return true;
         }
+        if (onProfile() && profile.dragged(pageY(), innerW(), (int) event.y())) return true;
         return editor != null && editor.mouseDragged(event, dx, dy) || super.mouseDragged(event, dx, dy);
     }
 
@@ -1155,6 +1156,7 @@ public class CloverScreen extends Screen {
     public boolean mouseReleased(MouseButtonEvent event) {
         if (frame.release()) return true;
         if (barGrab >= 0) { barGrab = -1; return true; }
+        if (profile.released()) return true;
         return editor != null && editor.mouseReleased(event) || super.mouseReleased(event);
     }
 
@@ -1162,6 +1164,8 @@ public class CloverScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         layout();
         if (editor != null && editor.popupScrolled(mouseX, mouseY, scrollY)) return true;
+        if (onProfile() && mouseY >= contentTop() && mouseY < contentBottom()
+                && profile.scrolled(font, innerX(), pageY(), innerW(), mouseX, mouseY, scrollY)) return true;
         if (Chrome.contains(panelX(), navTop(), sidebarW(), navBottom() - navTop(), mouseX, mouseY)) {
             navScroll = Math.max(0, Math.min(navScroll + (int) (-scrollY * NAV_PITCH), maxNavScroll()));
         } else scroll = Math.max(0, Math.min(scroll + (int) (-scrollY * 30), maxScroll()));
