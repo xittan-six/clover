@@ -126,7 +126,7 @@ public final class LoadoutKeys {
         InputConstants.Key bound = KeyMappingHelper.getBoundKeyOf(key);
         String name = bound.getType() == InputConstants.Type.MOUSE ? Keybinds.label(Keybinds.mouse(bound.getValue()))
                 : key.getTranslatedKeyMessage().getString();
-        String label = font.plainSubstrByWidth(name, 14);
+        String label = font.plainSubstrByWidth(name, 16);
         Draw.rect(g, slot.x - 1, slot.y - 1, font.width(label) + 3, 9, 0xB0000000);
         Draw.text(g, font, label, slot.x + 1, slot.y, Theme.accent());
     }
