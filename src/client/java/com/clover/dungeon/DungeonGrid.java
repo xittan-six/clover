@@ -37,6 +37,16 @@ record DungeonGrid(byte[] colours, int offX, int offZ, int size, int dx, int dz)
         return x < 0 || z < 0 || x > 127 || z > 127 ? 0 : colours[x + z * 128];
     }
 
+    /** The check or cross on a room: 34 white, 30 green, 18 red, or 0. It isn't on the same pixel for every room, so from the middle down. */
+    int mark(Cell c) {
+        int room = colour(c, 0, 0);
+        for (int down = size / 2; down < size - 2; down++) {
+            int at = colour(c, size / 2, down);
+            if (at != room && (at == 34 || at == 30 || at == 18)) return at;
+        }
+        return 0;
+    }
+
     private boolean room(Cell c) { return c.x >= 0 && c.z >= 0 && colour(c, 0, 0) != 0; }
 
     /** Whether two cells side by side are one room, or have a door between them. */

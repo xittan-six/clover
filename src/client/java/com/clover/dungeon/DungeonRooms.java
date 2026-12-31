@@ -171,6 +171,7 @@ final class DungeonRooms {
     }
 
     private static void tick(Minecraft mc) {
+        DungeonMap.enter(mc);
         if (mc.level != world) {
             world = mc.level;
             inside = boss = false;
@@ -283,10 +284,12 @@ final class DungeonRooms {
             int colour = on[i] == null ? 0 : map.colour(on[i], 0, 0);
             if (colour == 0 || colour == Type.UNKNOWN.onMap) continue;
             r.seen = true;
-            int middle = map.colour(on[i], map.size() / 2, map.size() / 2);
-            if (middle == 34) r.mark = Mark.CLEARED;
-            else if (middle == 30 && r.type != Type.ENTRANCE) r.mark = Mark.DONE;
-            else if (middle == 18 && r.type != Type.BLOOD) r.mark = Mark.FAILED;
+            r.mark = switch (map.mark(on[i])) {
+                case 34 -> Mark.CLEARED;
+                case 30 -> Mark.DONE;
+                case 18 -> Mark.FAILED;
+                default -> r.mark;
+            };
         }
         List<Door> doors = new ArrayList<>();
         for (int i = 0; i < of.length; i++) for (int way = 0; way < 2; way++) {

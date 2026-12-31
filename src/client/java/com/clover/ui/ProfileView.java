@@ -28,6 +28,9 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.25.1", "Dungeon map fix", List.of(
+                    "The dungeon map finds and marks rooms again in every run. After your first run it could still go by the map of the run before",
+                    "Check marks are read wherever Hypixel puts them on a room")),
             new Release("v0.25.0", "Arachne profit and a movable Museum list", List.of(
                     "Arachne Profit adds up her loot and her Keepers', less the Callings and Crystals you place",
                     "It shows your profit per kill and per hour, for this session or for all time",
