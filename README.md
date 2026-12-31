@@ -59,6 +59,7 @@ ones you're missing also show beside your Accessory Bag. Open each page of the b
 
 On the right of the Museum's menus, Clover lists what isn't donated yet, the easiest first. It learns that from the pages
 you open. The box on top of the menu lists what you have all the parts for, and a click opens Hypixel's own recipe menu.
+Drag the list by its title to move it, or by an edge or corner to resize it. Double-click the title to put it back.
 How long things take is a rough guess, there to put the quick ones first. What you own and donated stays in `config/clover/`.
 
 ## Messages

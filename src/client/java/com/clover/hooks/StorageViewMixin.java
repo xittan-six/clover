@@ -1,5 +1,6 @@
 package com.clover.hooks;
 
+import com.clover.ask.MuseumHelper;
 import com.clover.storage.StorageView;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -43,5 +44,6 @@ abstract class StorageViewMixin {
     @Inject(method = "isHovering(Lnet/minecraft/world/inventory/Slot;DD)Z", at = @At("HEAD"), cancellable = true)
     private void clover$hover(Slot slot, double x, double y, CallbackInfoReturnable<Boolean> cir) {
         if (StorageView.owns(this)) cir.setReturnValue(StorageView.hovered(slot, x, y));
+        else if (MuseumHelper.covers(this, x, y)) cir.setReturnValue(false);
     }
 }

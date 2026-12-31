@@ -2,6 +2,8 @@ package com.clover.ask;
 
 import com.clover.SkyBlock;
 import com.clover.Text;
+import com.clover.Config;
+import com.clover.CloverClient;
 import com.clover.craft.Materials;
 import com.clover.craft.Recipes;
 import com.clover.storage.SnapshotStore;
@@ -17,6 +19,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
@@ -44,6 +47,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Properties;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 
@@ -89,6 +93,9 @@ public final class MuseumHelper {
         return new Module(ID, "Museum Helper", "What your Museum is missing, the easiest first, and what you can craft for it.", "Inventory",
                 () -> enabled, v -> enabled = v, List.of(
                 new Setting.Toggle("Craft box", "A small box on top of the menu that lists what you can craft.", () -> box, v -> box = v),
+                new Setting.Slider("Size", "How big the text and items in it are.", 60, 160, 5, () -> size, v -> size = v, "%"),
+                new Setting.Action("Put it back", "To its own place and size on the right of the menu. A double-click on its title does the same.", "Reset", () -> frame = null),
+                new Setting.Note("Move and resize it", () -> "In the Museum, drag it by its title to move it, and drag an edge or a corner to resize it. It stays where you put it."),
                 new Setting.Note("How to use it", () -> "Open your Museum. The list is on the right of the menu. Open every page of each category once so Clover learns what is missing, "
                         + "and it remembers that for each profile. Click an item to see how to get it."),
                 new Setting.Note("What you can craft", () -> "Items you have all the parts for, on you or in your sacks. Open your sacks once so Clover knows what's in them. "
@@ -330,6 +337,28 @@ public final class MuseumHelper {
     private static int x, y, w, h, scroll, bx, by, bw;
     private static float zoom = 1f;
     private static boolean room, crafting, pressed;
+    private static double size = 100;
+
+    /**
+     * Where the player put it: how far along the free room of the screen, so that it stays in its corner in
+     * another window, and its size before {@code zoom}. Null leaves it beside the menu.
+     */
+    private record Frame(float across, float down, int w, int h, float zoom) { }
+
+    private static Frame frame;
+    private static final int LEFT = 1, RIGHT = 2, ABOVE_IT = 4, BELOW = 8, MOVE = 16;
+    /** How far from an edge a drag still takes it, how much of a corner does, and the strip that moves it. */
+    private static final int OUT = 3, IN = 2, CORNER = 9, STRIP = 20, EDGE = 2;
+    private static final int LEAST_W = 140, LEAST_H = HEAD + 2 * ROW + PAD + 12;
+    private static final long TWICE_MS = 300;
+    /** What is being dragged, from where, and the panel as it was then. */
+    private static int mode, startX, startY, startW, startH;
+    private static double grabX, grabY;
+    private static boolean dragged;
+    private static long titleAt;
+    /** The menu it was last drawn on. */
+    private static AbstractContainerScreen<?> on;
+    private static final Anim edgeHot = new Anim();
     private static final Anim barHot = new Anim(), boxHot = new Anim(), easyTab = new Anim(), craftTab = new Anim();
     private static final Chrome.Tip tip = new Chrome.Tip();
 
@@ -347,19 +376,36 @@ public final class MuseumHelper {
             work(category(s));
         });
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
+            on = null;
+            mode = 0;
             if (!(screen instanceof AbstractContainerScreen<?> s) || !title(s).contains("Museum")) return;
             pressed = false;
-            ScreenEvents.afterExtract(screen).register((x, g, mx, my, delta) -> { if (place(s)) draw(s, g, mx, my); });
+            ScreenEvents.afterExtract(screen).register((x, g, mx, my, delta) -> {
+                on = place(s) ? s : null;
+                if (on != null) draw(s, g, mx, my);
+            });
+            ScreenEvents.remove(screen).register(x -> {
+                if (mode != 0 && dragged) Config.save(CloverClient.registry());
+                mode = 0;
+                on = null;
+            });
             ScreenMouseEvents.allowMouseClick(screen).register((x, click) -> {
-                pressed = place(s) && (overBox(click.x(), click.y()) || over(click.x(), click.y()));
+                boolean left = click.button() == InputConstants.MOUSE_BUTTON_LEFT;
+                pressed = place(s) && (overBox(click.x(), click.y()) || over(click.x(), click.y()) || left && grip(click.x(), click.y()) != 0);
                 if (!pressed) return true;
-                if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) click(mc, click.x(), click.y());
+                if (left && !grab(click.x(), click.y())) click(mc, click.x(), click.y());
                 return false;
+            });
+            ScreenMouseEvents.allowMouseDrag(screen).register((x, click, dx, dy) -> {
+                if (mode != 0) drag(s, click.x(), click.y());
+                return !pressed;
             });
             // A release outside the menu would drop what is on the mouse.
             ScreenMouseEvents.allowMouseRelease(screen).register((x, click) -> {
                 boolean ours = pressed;
                 pressed = false;
+                if (mode != 0 && dragged) Config.save(CloverClient.registry());
+                mode = 0;
                 return !ours;
             });
             ScreenMouseEvents.allowMouseScroll(screen).register((x, mx, my, sx, sy) -> {
@@ -369,6 +415,93 @@ public final class MuseumHelper {
             });
         });
     }
+
+    // ── moving and resizing ──────────────────────────────────────────────────
+
+    public static void load(Properties p) {
+        frame = null;
+        String[] v = p.getProperty("museumFrame", "").split(",");
+        if (v.length != 5) return;
+        try {
+            Frame f = new Frame(Float.parseFloat(v[0]), Float.parseFloat(v[1]), Integer.parseInt(v[2]), Integer.parseInt(v[3]), Float.parseFloat(v[4]));
+            // Written so that a NaN from a file edited by hand is turned away too.
+            if (f.across >= 0 && f.across <= 1 && f.down >= 0 && f.down <= 1 && f.w >= LEAST_W && f.w < 10_000 && f.h >= LEAST_H && f.h < 10_000 && f.zoom >= LEAST_ZOOM && f.zoom <= 1) frame = f;
+        } catch (NumberFormatException keepDefault) { }
+    }
+
+    public static void save(Properties p) {
+        if (frame != null) p.setProperty("museumFrame", frame.across + "," + frame.down + "," + frame.w + "," + frame.h + "," + frame.zoom);
+    }
+
+    /** Whether it lies over the menu there, so that the slot under it isn't pointed at. */
+    public static boolean covers(Object screen, double mx, double my) { return on == screen && on != null && over(mx, my); }
+
+    private static int width() { return Math.round(w * zoom); }
+
+    private static int height() { return Math.round(h * zoom); }
+
+    /** The edges a press there would drag, MOVE on the title, or 0. */
+    private static int grip(double mx, double my) {
+        int right = x + width(), bottom = y + height();
+        if (mx < x - OUT || mx >= right + OUT || my < y - OUT || my >= bottom + OUT) return 0;
+        boolean l = mx < x + CORNER, r = mx >= right - CORNER, t = my < y + CORNER, b = my >= bottom - CORNER;
+        if ((l || r) && (t || b)) return (l ? LEFT : RIGHT) | (t ? ABOVE_IT : BELOW);
+        int edges = (mx < x + IN ? LEFT : 0) | (mx >= right - IN ? RIGHT : 0) | (my < y + IN ? ABOVE_IT : 0) | (my >= bottom - IN ? BELOW : 0);
+        return edges != 0 ? edges : my < y + STRIP * zoom ? MOVE : 0;
+    }
+
+    private static boolean grab(double mx, double my) {
+        int what = grip(mx, my);
+        if (what == 0) return false;
+        long now = System.currentTimeMillis();
+        if (what == MOVE && now - titleAt < TWICE_MS) {
+            titleAt = 0;
+            frame = null;
+            Config.save(CloverClient.registry());
+            return true;
+        }
+        titleAt = what == MOVE ? now : 0;
+        mode = what;
+        dragged = false;
+        startX = x;
+        startY = y;
+        startW = width();
+        startH = height();
+        grabX = mx;
+        grabY = my;
+        return true;
+    }
+
+    private static int within(double v, int least, int most) { return (int) Math.round(Math.max(least, Math.min(most, v))); }
+
+    private static void drag(AbstractContainerScreen<?> s, double mx, double my) {
+        double dx = mx - grabX, dy = my - grabY;
+        // A shaky click must not pin it where it stands.
+        if (!dragged && Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+        dragged = true;
+        titleAt = 0;
+        int l = startX, t = startY, r = l + startW, b = t + startH, leastW = Math.round(LEAST_W * zoom), leastH = Math.round(LEAST_H * zoom);
+        if (mode == MOVE) {
+            l = within(l + dx, EDGE, s.width - EDGE - startW);
+            t = within(t + dy, EDGE, s.height - EDGE - startH);
+            r = l + startW;
+            b = t + startH;
+        } else {
+            // The far side stays where it is.
+            if ((mode & LEFT) != 0) l = within(l + dx, EDGE, r - leastW);
+            if ((mode & RIGHT) != 0) r = within(r + dx, l + leastW, s.width - EDGE);
+            if ((mode & ABOVE_IT) != 0) t = within(t + dy, EDGE, b - leastH);
+            if ((mode & BELOW) != 0) b = within(b + dy, t + leastH, s.height - EDGE);
+        }
+        float base = (float) (zoom / (size / 100));
+        int nw = mode == MOVE ? w : Math.max(LEAST_W, Math.round((r - l) / zoom)), nh = mode == MOVE ? h : Math.max(LEAST_H, Math.round((b - t) / zoom));
+        if ((mode & LEFT) != 0) l = r - Math.round(nw * zoom);
+        if ((mode & ABOVE_IT) != 0) t = b - Math.round(nh * zoom);
+        frame = new Frame(share(l, s.width - Math.round(nw * zoom)), share(t, s.height - Math.round(nh * zoom)), nw, nh, Math.clamp(base, LEAST_ZOOM, 1f));
+    }
+
+    /** How far along its free room it is, so that against an edge is against it in any window. */
+    private static float share(int at, int free) { return free <= 2 * EDGE ? 0 : Math.clamp((at - EDGE) / (float) (free - 2 * EDGE), 0f, 1f); }
 
     private static void click(Minecraft mc, double mx, double my) {
         if (overBox(mx, my)) {
@@ -401,9 +534,17 @@ public final class MuseumHelper {
     private static boolean place(AbstractContainerScreen<?> s) {
         if (!museum(s) || warm == null || !warm.isDone() || finder == null) return false;
         int right = s.leftPos + s.imageWidth, space = s.width - right - 12;
-        room = space >= LEAST;
-        if (room) {
-            zoom = Math.clamp(space / (float) WIDE, LEAST_ZOOM, 1f);
+        float big = (float) size / 100;
+        room = frame != null || space >= LEAST;
+        if (frame != null) {
+            zoom = frame.zoom * big;
+            w = Math.min(frame.w, (int) ((s.width - 2 * EDGE) / zoom));
+            h = Math.min(frame.h, (int) ((s.height - 2 * EDGE) / zoom));
+            x = EDGE + Math.round(frame.across * Math.max(0, s.width - 2 * EDGE - width()));
+            y = EDGE + Math.round(frame.down * Math.max(0, s.height - 2 * EDGE - height()));
+            scroll = Math.clamp(scroll, 0, maxScroll());
+        } else if (room) {
+            zoom = Math.clamp(space / (float) WIDE, LEAST_ZOOM, 1f) * big;
             w = Math.min(WIDE, (int) (space / zoom));
             x = right + 6;
             h = Math.min((int) ((s.height - TOP - TOP) / zoom), HEAD + 10 * ROW + PAD);
@@ -418,9 +559,9 @@ public final class MuseumHelper {
 
     private static String label() { return crafting ? "Show what's missing" : craft.isEmpty() ? "Nothing to craft yet" : craft.size() == 1 ? "1 item you can craft" : craft.size() + " items you can craft"; }
 
-    private static boolean overBox(double mx, double my) { return box && by >= 2 && Chrome.contains(bx, by, bw, BOX_H, mx, my); }
+    private static boolean overBox(double mx, double my) { return box && by >= 2 && !over(mx, my) && Chrome.contains(bx, by, bw, BOX_H, mx, my); }
 
-    private static boolean over(double mx, double my) { return Chrome.contains(x, y, Math.round(w * zoom), Math.round(h * zoom), mx, my); }
+    private static boolean over(double mx, double my) { return Chrome.contains(x, y, width(), height(), mx, my); }
 
     private static int tab(double mx, double my) {
         double lx = (mx - x) / zoom, ly = (my - y) / zoom;
@@ -437,7 +578,8 @@ public final class MuseumHelper {
 
     private static void draw(AbstractContainerScreen<?> s, GuiGraphicsExtractor g, int mx, int my) {
         Font font = CloverFont.get();
-        Line hot = at(mx, my);
+        int grip = mode != 0 ? mode : grip(mx, my);
+        Line hot = grip != 0 ? null : at(mx, my);
         List<Line> list = shown();
         g.nextStratum();
         if (box && by >= 2) {
@@ -451,7 +593,7 @@ public final class MuseumHelper {
         String title = "Museum Helper", count = given + " of " + all + " donated";
         Draw.textBold(g, font, title, PAD + 1, 9, Theme.text());
         if (Draw.boldWidth(font, title) + font.width(count) + PAD * 3 < w) Draw.textRight(g, font, count, w - PAD - 1, 9, Theme.dim());
-        int half = (w - 2 * PAD - 4) / 2, tab = tab(mx, my);
+        int half = (w - 2 * PAD - 4) / 2, tab = grip != 0 ? -1 : tab(mx, my);
         easyTab.to(tab == 0 ? 1 : 0, Theme.EASE_FAST);
         craftTab.to(tab == 1 ? 1 : 0, Theme.EASE_FAST);
         Chrome.button(g, font, easyTab, PAD, 21, half, 14, "Easiest", !crafting);
@@ -482,9 +624,31 @@ public final class MuseumHelper {
         g.disableScissor();
         if (unseen > 0 && !list.isEmpty()) Draw.text(g, font, Draw.fit(font, unseen + " not checked yet. Open the other pages.", w - 2 * PAD), PAD + 1, h - PAD - 9, Theme.dim());
         if (max > 0) Draw.scrollbar(g, w - PAD - 2, HEAD, bottom - HEAD, max, scroll, barHot.to(hot != null ? 1 : 0, Theme.EASE_FAST));
+        grips(g, grip);
         g.pose().popMatrix();
-        if (hot != null) tip.offer(hot.open() + crafting, crafting ? join(hot) + ". Click to open its recipe and Supercraft it." : join(hot) + ". Click for how to get it.");
+        if (mode == 0 && grip == MOVE) tip.offer("move", "Drag to move it. Double-click to put it back.");
+        else if (hot != null) tip.offer(hot.open() + crafting, crafting ? join(hot) + ". Click to open its recipe and Supercraft it." : join(hot) + ". Click for how to get it.");
         tip.draw(g, font, mx, my, s.width, s.height);
+    }
+
+    /** The edge about to move, a ring while all of it does, and three drops in the corner that say it can. */
+    private static void grips(GuiGraphicsExtractor g, int grip) {
+        boolean edges = grip != 0 && grip != MOVE;
+        float lit = edgeHot.to(edges || mode != 0 ? 1 : 0, Theme.EASE_FAST);
+        int accent = Theme.accent(), bar = Draw.alpha(accent, .85f * lit), r = Theme.RADIUS;
+        if (mode == MOVE) Draw.roundedRing(g, -1, -1, w + 2, h + 2, r + 1, Draw.alpha(accent, .75f * lit));
+        else if (edges) {
+            if ((grip & LEFT) != 0) Draw.roundedRect(g, -3, r, 2, h - 2 * r, 1, bar);
+            if ((grip & RIGHT) != 0) Draw.roundedRect(g, w + 1, r, 2, h - 2 * r, 1, bar);
+            if ((grip & ABOVE_IT) != 0) Draw.roundedRect(g, r, -3, w - 2 * r, 2, 1, bar);
+            if ((grip & BELOW) != 0) Draw.roundedRect(g, r, h + 1, w - 2 * r, 2, 1, bar);
+        }
+        int drop = Draw.lerp(Theme.dim(), accent, lit);
+        Draw.roundedRect(g, w - 5, h - 5, 2, 2, 1, drop);
+        Draw.roundedRect(g, w - 9, h - 5, 2, 2, 1, Draw.alpha(drop, .6f));
+        Draw.roundedRect(g, w - 5, h - 9, 2, 2, 1, Draw.alpha(drop, .6f));
+        if (grip == MOVE) g.requestCursor(CursorTypes.RESIZE_ALL);
+        else if (edges) g.requestCursor((grip & (LEFT | RIGHT)) == 0 ? CursorTypes.RESIZE_NS : (grip & (ABOVE_IT | BELOW)) == 0 ? CursorTypes.RESIZE_EW : CursorTypes.RESIZE_ALL);
     }
 
     private static String join(Line l) { return l.price().isEmpty() ? l.brief() : l.price() + ". " + l.brief(); }

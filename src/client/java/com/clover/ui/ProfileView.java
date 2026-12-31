@@ -28,6 +28,10 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.24.1", "Move and resize the Museum list", List.of(
+                    "Drag the Museum list by its title to put it anywhere on your screen",
+                    "Drag an edge or a corner to resize it, and change the size of its text with Size",
+                    "Double-click its title to put it back")),
             new Release("v0.24.0", "Dark Auction timer and a faster Clover", List.of(
                     "A timer for the next Dark Auction, with a warning 5 minutes before it and one when it opens",
                     "Dungeon score is now added up from the run itself: rooms, puzzles, deaths, secrets, time, crypts, the Mimic and more",
