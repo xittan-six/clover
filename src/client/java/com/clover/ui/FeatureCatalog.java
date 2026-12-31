@@ -28,10 +28,10 @@ public final class FeatureCatalog {
         c.single("visual.gifs", "General");
         c.single("visual.windowOpacity", "General");
         c.single("qol.commands", "General");
-        c.single("qol.toggleSprint", "General");
         c.single("tools.ask", "General");
         c.single("tools.talismans", "General");
         c.single("clover.updates", "General");
+        c.single("qol.toggleSprint", "Movement");
         c.single("hud.scoreboard", "HUD");
         c.single("hud.armor", "HUD");
         c.single("hud.pet", "HUD");

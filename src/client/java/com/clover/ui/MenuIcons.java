@@ -106,6 +106,7 @@ final class MenuIcons {
             case "Dungeons" -> 25;
             case "The End" -> EYE;
             case "Rift" -> RIFT;
+            case "Movement" -> PLAY;
             case "Year of the Seal" -> CALENDAR;
             case "Storage", "Inventory" -> 6;
             case "Chat", "Chat & Alerts" -> 7;

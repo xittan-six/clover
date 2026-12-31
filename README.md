@@ -18,7 +18,7 @@ Minecraft 26.3, Fabric Loader 0.20.1+, Fabric API 0.170.0+ and Java 25.
 - `/talismans` opens the Talisman Guide
 - `/clover recipes` opens the recipe browser; set a Recipe key in its settings to open it over any item
 - With `/loadouts` open, your hotbar keys put on the first nine loadouts of the page
-- With Toggle Sprint on (under General), the game's sprint key switches sprinting on and off
+- With Toggle Sprint on (under Movement), you sprint whenever you walk. Tap the game's sprint key, or a key of its own, to switch that off and on; holding the sprint key always sprints
 
 ## Your data
 Settings are kept in `config/clover.properties`. The Profile page counts play time from the

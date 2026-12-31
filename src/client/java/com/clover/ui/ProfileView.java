@@ -28,6 +28,9 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.25.2", "A better Toggle Sprint", List.of(
+                    "Toggle Sprint has its own place in the menu, under Movement, and can have a key of its own",
+                    "Holding your sprint key always sprints. Only a quick tap switches it on or off")),
             new Release("v0.25.1", "Dungeon map fix", List.of(
                     "The dungeon map finds and marks rooms again in every run. After your first run it could still go by the map of the run before",
                     "Check marks are read wherever Hypixel puts them on a room")),

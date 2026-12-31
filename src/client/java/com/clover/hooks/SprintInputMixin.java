@@ -1,18 +1,22 @@
 package com.clover.hooks;
 
 import com.clover.qol.ToggleSprint;
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.KeyboardInput;
+import net.minecraft.world.entity.player.Input;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Where the game reads its movement keys each tick. The sprint key is the last of the seven. */
-@Mixin(KeyboardInput.class)
-abstract class SprintInputMixin {
+/** After the game has read its movement keys each tick, and after other mods, which may have changed them. */
+@Mixin(value = KeyboardInput.class, priority = 2000)
+abstract class SprintInputMixin extends ClientInput {
 
-    @ModifyExpressionValue(method = "tick", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/KeyMapping;isDown()Z", ordinal = 6))
-    private boolean clover$sprint(boolean down) {
-        return ToggleSprint.holding(down);
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void clover$sprint(CallbackInfo ci) {
+        Input k = keyPresses;
+        boolean sprint = ToggleSprint.holding(k.sprint());
+        if (sprint != k.sprint()) keyPresses = new Input(k.forward(), k.backward(), k.left(), k.right(), k.jump(), k.shift(), sprint);
     }
 }
