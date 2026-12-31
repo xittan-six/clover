@@ -359,7 +359,7 @@ public final class ArachneTracker {
             else rows.add(new HudCard.Row(name(id), String.format(java.util.Locale.ROOT, "%,d", t.loot.get(id)) + " §8· " + (values.get(id) > 0 ? coins(values.get(id)) : "no price")));
         }
         if (shown < ids.size()) rows.add(new HudCard.Row("Other loot", ids.size() - shown + " §8· " + coins(rest)));
-        if (costs && t.callings + t.crystals > 0) rows.add(new HudCard.Row("Summons", t.callings + t.crystals + " §8· " + coins(-cost(t)), Theme.neg()));
+        if (costs && t.callings + t.crystals > 0) rows.add(new HudCard.Row("Summons", t.callings + t.crystals + " §8· " + coins(-cost(t))));
         double profit = profit(t);
         rows.add(new HudCard.Row("Kills", t.big == 0 || t.big == t.kills ? String.valueOf(t.kills) : t.kills + ", " + t.big + " greater"));
         if (rates && t.kills > 0) rows.add(new HudCard.Row("Per kill", coins(profit / t.kills)));
@@ -376,7 +376,7 @@ public final class ArachneTracker {
         String title = span.equals(EVER) ? "Arachne, all time" : "Arachne";
         if (sample && t.empty()) {
             return TrackerHud.draw(g, font, x, y, title, "+412k", Theme.pos(), List.of(new HudCard.Row("Soul String", "18 §8· 310k"), new HudCard.Row("Arachne Fragment", "3 §8· 140k"),
-                    new HudCard.Row("Summons", "12 §8· -38k", Theme.neg()), new HudCard.Row("Kills", "3"), new HudCard.Row("Per kill", "137.3k"), new HudCard.Row("Time", "9m 12s")), -1f);
+                    new HudCard.Row("Summons", "12 §8· -38k"), new HudCard.Row("Kills", "3"), new HudCard.Row("Per kill", "137.3k"), new HudCard.Row("Time", "9m 12s")), -1f);
         }
         long now = System.currentTimeMillis();
         View v = view;
