@@ -167,6 +167,7 @@ public class CloverClient implements ClientModInitializer {
             registry.add(com.clover.mining.RaffleTickets.module());
             registry.add(com.clover.mining.DwarvenKings.module());
             registry.add(com.clover.events.DarkAuction.module());
+            registry.add(com.clover.events.ArachneTracker.module());
             registry.add(com.clover.rift.RiftGuide.module());
             FeatureCatalog.publicLayout(registry);
             Config.load(registry);
@@ -228,6 +229,7 @@ public class CloverClient implements ClientModInitializer {
         com.clover.mining.RaffleTickets.init();
         com.clover.mining.DwarvenKings.init();
         com.clover.events.DarkAuction.init();
+        com.clover.events.ArachneTracker.init();
         com.clover.mining.Puzzler.init();
         com.clover.chat.Chat.init();
         com.clover.rift.RiftGuide.init();

@@ -28,7 +28,9 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
-            new Release("v0.24.1", "Move and resize the Museum list", List.of(
+            new Release("v0.25.0", "Arachne profit and a movable Museum list", List.of(
+                    "Arachne Profit adds up her loot and her Keepers', less the Callings and Crystals you place",
+                    "It shows your profit per kill and per hour, for this session or for all time",
                     "Drag the Museum list by its title to put it anywhere on your screen",
                     "Drag an edge or a corner to resize it, and change the size of its text with Size",
                     "Double-click its title to put it back")),

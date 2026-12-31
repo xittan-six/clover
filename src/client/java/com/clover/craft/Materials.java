@@ -64,6 +64,13 @@ public final class Materials {
     private static boolean dirty;
     private static long savedAt;
 
+    /** Told of everything the sacks say went in or out, and since when. */
+    public interface SackNews { void changed(String id, long by, long since); }
+
+    private static final List<SackNews> NEWS = new ArrayList<>();
+
+    public static void onSacks(SackNews listener) { NEWS.add(listener); }
+
     // ── asking ───────────────────────────────────────────────────────────────
 
     public static long have(String id) { return carried(id) + sacked(id); }
@@ -215,7 +222,9 @@ public final class Materials {
                 String id = Recipes.named(m.group(2));
                 // The sack was open during those seconds, so what was read there already has this in it.
                 if (id == null || READ.getOrDefault(id, 0L) >= since) continue;
-                put(id, SACKS.getOrDefault(id, 0L) + Long.parseLong(m.group(1).replace(",", "").replace("+", "")));
+                long by = Long.parseLong(m.group(1).replace(",", "").replace("+", ""));
+                put(id, SACKS.getOrDefault(id, 0L) + by);
+                for (SackNews n : NEWS) n.changed(id, by, since);
             }
         }
     }

@@ -146,7 +146,7 @@ public final class Market implements Facts {
     private static boolean named(JsonElement perk) { return perk instanceof JsonObject p && p.has("name") && p.get("name").getAsString().equals("EZPZ"); }
 
     /** Every item's cheapest auction, or an empty map until it is here. Asks for it unless it is recent. */
-    static Map<String, Double> all() {
+    public static Map<String, Double> all() {
         refresh();
         long now = System.currentTimeMillis();
         if (now - cheapestAt > FRESH * 2 && now - cheapestTried > AGAIN) {

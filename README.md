@@ -109,6 +109,11 @@ The trail can lead to a door your own map doesn't show yet, which Hypixel may no
 Clover adds up the score from the run: rooms, puzzles, deaths, secrets, time, crypts, the Mimic, the Prince, bats and the mayor.
 The Blood Room and the boss count as done, as they still are to come. The readout shows each part and is off by default.
 
+## Arachne Profit
+In Arachne's Burrow and Sanctuary, adds up what she and her Keepers drop and takes off the Callings and Crystals you place.
+Prices are looked up while the readout shows: the Bazaar's from Hypixel and the cheapest auctions' from SkyCofl. Spider Essence is counted as the 8 or 30 a kill gives.
+The all-time count stays in `config/clover/`.
+
 ## Dark Auction Timer
 Counts down to the next Dark Auction, every hour at 55 minutes past, and warns you 5 minutes before it and when it opens.
 
