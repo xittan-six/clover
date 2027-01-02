@@ -82,6 +82,14 @@ walls can be against Hypixel's rules, so use that at your own risk, or turn off 
 The Dwarven King timer shows who is king and who is next. The king changes every 20 minutes. Clover works out who it
 is from the SkyBlock date, and goes by what the game shows if that is ever someone else.
 
+## Crystal Hollows Map
+A painted map of the Crystal Hollows with the five zones, the Nucleus and you, which changes to a map of lava in Magma Fields.
+Hypixel puts every other place somewhere new in each lobby. Clover marks one when the sidebar says you are in it, when you can see
+who lives there, or when someone writes its name and coordinates in chat, which has a ? until you get there. Nothing is looked for through walls.
+Parts you haven't been to are darker. Going back to a lobby brings its map back until you close the game.
+`/clover hollows mark Fairy Grotto` marks where you stand and `/clover hollows forget Fairy Grotto` takes it off.
+The pictures are made by `tools/make_hollows.py`.
+
 ## Recipes
 Every crafting and forge recipe, with a search. Star items to keep their materials on your screen, with how
 much of each you carry and have in your sacks. Hypixel only shows what a sack holds when you open it, so open

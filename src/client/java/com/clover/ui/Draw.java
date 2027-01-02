@@ -110,6 +110,26 @@ public final class Draw {
         Mesh.leaves(g, cx + .5f, cy + .5f, size / 2f + .5f, color);
     }
 
+    /**
+     * A square shaded by how dark each of {@code n} by {@code n} points on it is, 0 to 1, running smoothly from one
+     * to the next. Made once and drawn again with the method below. Its very corners are left out, for a round frame.
+     */
+    public static Object shades(float[] dark, int n, float side, int colour, float most) {
+        Mesh m = new Mesh();
+        float step = side / (n - 1);
+        int[] c = new int[dark.length];
+        for (int i = 0; i < c.length; i++) c[i] = alpha(colour, dark[i] * most);
+        for (int z = 0; z < n - 1; z++) for (int x = 0; x < n - 1; x++) {
+            if ((x == 0 || x == n - 2) && (z == 0 || z == n - 2)) continue;
+            int i = z * n + x;
+            if ((c[i] | c[i + 1] | c[i + n] | c[i + n + 1]) >>> 24 == 0) continue;
+            m.quad(x * step, z * step, c[i], (x + 1) * step, z * step, c[i + 1], (x + 1) * step, (z + 1) * step, c[i + n + 1], x * step, (z + 1) * step, c[i + n]);
+        }
+        return m.keep();
+    }
+
+    public static void shades(GuiGraphicsExtractor g, Object made) { ((Mesh) made).submit(g); }
+
     /** The accent run into its partner: the fill of anything that is on. */
     public static void accentFill(GuiGraphicsExtractor g, int x, int y, int w, int h, int radius, float alpha) {
         gradient(g, x, y, w, h, radius, alpha(Theme.accent(), alpha), alpha(Theme.accent2(), alpha), false);

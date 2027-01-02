@@ -77,6 +77,7 @@ public final class FeatureCatalog {
         c.single("hud.commissions", "Mining");
         c.single("hud.powder", "Mining");
         c.single("hud.forge", "Mining");
+        c.single("mining.hollowsMap", "Mining");
         c.single("mining.raffle", "Mining");
         c.single("mining.king", "Mining");
         c.single("mining.puzzler", "Mining");

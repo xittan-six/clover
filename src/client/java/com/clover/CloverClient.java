@@ -164,6 +164,7 @@ public class CloverClient implements ClientModInitializer {
             registry.add(MiningHud.commissions());
             registry.add(MiningHud.powder());
             registry.add(MiningHud.forge());
+            registry.add(com.clover.mining.HollowsMap.module());
             registry.add(com.clover.mining.RaffleTickets.module());
             registry.add(com.clover.mining.DwarvenKings.module());
             registry.add(com.clover.events.DarkAuction.module());
@@ -226,6 +227,7 @@ public class CloverClient implements ClientModInitializer {
         com.clover.dungeon.KeyTrail.init();
         com.clover.dungeon.DungeonMapHud.init();
         MiningHud.init();
+        com.clover.mining.HollowsMap.init();
         com.clover.mining.RaffleTickets.init();
         com.clover.mining.DwarvenKings.init();
         com.clover.events.DarkAuction.init();
@@ -250,7 +252,7 @@ public class CloverClient implements ClientModInitializer {
                 }).then(ClientCommands.literal("recipes").executes(c -> {
                     Minecraft.getInstance().schedule(com.clover.craft.RecipeHud::open);
                     return 1;
-                })).then(talismans("talismans")).then(asking("ask")).then(ClientCommands.literal("alert").then(ClientCommands.argument("words", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c -> {
+                })).then(com.clover.mining.HollowsMap.command()).then(talismans("talismans")).then(asking("ask")).then(ClientCommands.literal("alert").then(ClientCommands.argument("words", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c -> {
                     c.getSource().sendFeedback(net.minecraft.network.chat.Component.literal(
                             com.clover.hud.ChatAlerts.add(com.mojang.brigadier.arguments.StringArgumentType.getString(c, "words"))));
                     return 1;
