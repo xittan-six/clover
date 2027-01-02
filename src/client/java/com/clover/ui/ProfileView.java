@@ -28,6 +28,14 @@ final class ProfileView {
 
     private record Release(String version, String title, List<String> notes) { }
     private static final List<Release> RELEASES = List.of(
+            new Release("v0.27.0", "Crystal Hollows", List.of(
+                    "A map of the Crystal Hollows that fills with the places you find",
+                    "Powder Chest Helper outlines the chests you dig up, marks their lock and counts your powder",
+                    "Crystal Tracker shows the five crystals and what to do next for each",
+                    "Nucleus Profit adds up your runs, less the key, egg and parts you hand in",
+                    "Helpers for the Metal Detector and Wishing Compass, and a Worm Timer",
+                    "They are all under Mining. Hypixel may not allow the map, the lock mark or the two finders",
+                    "Toggle Sprint no longer says it is on while you move at walking speed")),
             new Release("v0.25.2", "A better Toggle Sprint", List.of(
                     "Toggle Sprint has its own place in the menu, under Movement, and can have a key of its own",
                     "Holding your sprint key always sprints. Only a quick tap switches it on or off")),

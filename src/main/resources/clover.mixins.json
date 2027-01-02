@@ -32,6 +32,7 @@
 		"PackOrderMixin",
 		"ServerPackMixin",
 		"SprintInputMixin",
+		"SprintInvoker",
 		"SprintPressMixin",
 		"TooltipStyleMixin",
 		"FlowDrawMixin",
