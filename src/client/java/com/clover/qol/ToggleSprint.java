@@ -1,14 +1,19 @@
 package com.clover.qol;
 
 import com.clover.CloverClient;
+import com.clover.hooks.SprintInvoker;
 import com.clover.hud.Hud;
 import com.clover.hud.Readout;
 import com.clover.ui.Module;
 import com.clover.ui.Setting;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 
 import java.util.List;
 
@@ -29,6 +34,16 @@ public final class ToggleSprint {
     private static boolean held;
     private static int pressedAt;
 
+    private static final Identifier BOOST = Identifier.withDefaultNamespace("sprinting");
+    /** How long the boost can be gone before it counts as lost, and how long until it is asked for again. */
+    private static final int LOST = 6, AGAIN = 20, MOST = 640;
+    private static LocalPlayer player;
+    /** As if the key was let go for a tick. That tells the server you stopped, and then that you sprint. */
+    private static boolean rest;
+    /** Since a new world, whether its server has been told. */
+    private static boolean told;
+    private static int without, with, wait, next = AGAIN;
+
     public static Module module() {
         return new Module(ID, "Toggle Sprint", "Sprints whenever you walk. Tap your sprint key to stop, and again to go on.", "Movement",
                 () -> enabled, v -> { enabled = v; sprinting = true; }, List.of(
@@ -39,6 +54,7 @@ public final class ToggleSprint {
 
     public static void init() {
         Hud.add(ID, "Toggle Sprint", .01f, .97f, () -> enabled && show, ToggleSprint::draw);
+        ClientTickEvents.END_CLIENT_TICK.register(ToggleSprint::tick);
     }
 
     /** Every key and button the game hears while no screen is open, from SprintPressMixin. */
@@ -69,8 +85,53 @@ public final class ToggleSprint {
         held = false;
     }
 
+    /**
+     * The game tells the server only when sprinting starts or stops. A server you arrive at while sprinting never hears of it,
+     * and a server that thinks you walk takes the speed away, while your game goes on thinking that you sprint.
+     */
+    private static void tick(Minecraft mc) {
+        rest = false;
+        LocalPlayer p = mc.player;
+        if (p != player) {
+            player = p;
+            told = false;
+            without = with = wait = 0;
+            next = AGAIN;
+        }
+        if (p == null || !enabled || !(sprinting || held)) return;
+        if (wait > 0) wait--;
+        if (!p.isSprinting()) {
+            without = 0;
+            // Another mod can leave the sprint key out.
+            if (((SprintInvoker) p).clover$canStartSprinting()) p.setSprinting(true);
+            return;
+        }
+        var speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (!told) {
+            told = true;
+            again(p);
+        } else if (speed != null && !speed.hasModifier(BOOST)) {
+            with = 0;
+            if (++without < LOST || wait > 0) return;
+            // A place can be meant to have no sprinting, so it asks less and less often.
+            wait = next;
+            next = Math.min(MOST, next * 2);
+            again(p);
+        } else {
+            without = 0;
+            if (++with > 100) next = AGAIN;
+        }
+    }
+
+    private static void again(LocalPlayer p) {
+        without = 0;
+        rest = true;
+        p.setSprinting(false);
+    }
+
     /** Whether the sprint key counts as held. With the game's own toggle option, down can mean it was pressed long ago. */
     public static boolean holding(boolean down) {
+        if (enabled && rest) return false;
         return enabled ? sprinting || held || down && !Minecraft.getInstance().options.toggleSprint().get() : down;
     }
 
