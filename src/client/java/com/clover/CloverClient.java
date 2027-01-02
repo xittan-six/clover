@@ -165,6 +165,12 @@ public class CloverClient implements ClientModInitializer {
             registry.add(MiningHud.powder());
             registry.add(MiningHud.forge());
             registry.add(com.clover.mining.HollowsMap.module());
+            registry.add(com.clover.mining.CrystalTracker.module());
+            registry.add(com.clover.mining.PowderChests.module());
+            registry.add(com.clover.mining.NucleusProfit.module());
+            registry.add(com.clover.mining.HollowsFinders.detector());
+            registry.add(com.clover.mining.HollowsFinders.compass());
+            registry.add(com.clover.mining.WormTimer.module());
             registry.add(com.clover.mining.RaffleTickets.module());
             registry.add(com.clover.mining.DwarvenKings.module());
             registry.add(com.clover.events.DarkAuction.module());
@@ -228,6 +234,11 @@ public class CloverClient implements ClientModInitializer {
         com.clover.dungeon.DungeonMapHud.init();
         MiningHud.init();
         com.clover.mining.HollowsMap.init();
+        com.clover.mining.CrystalTracker.init();
+        com.clover.mining.PowderChests.init();
+        com.clover.mining.NucleusProfit.init();
+        com.clover.mining.HollowsFinders.init();
+        com.clover.mining.WormTimer.init();
         com.clover.mining.RaffleTickets.init();
         com.clover.mining.DwarvenKings.init();
         com.clover.events.DarkAuction.init();

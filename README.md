@@ -83,12 +83,25 @@ The Dwarven King timer shows who is king and who is next. The king changes every
 is from the SkyBlock date, and goes by what the game shows if that is ever someone else.
 
 ## Crystal Hollows Map
-A painted map of the Crystal Hollows with the five zones, the Nucleus and you, which changes to a map of lava in Magma Fields.
+A plain map of the Crystal Hollows with the five zones, the Nucleus and you, which turns red in Magma Fields.
 Hypixel puts every other place somewhere new in each lobby. Clover marks one when the sidebar says you are in it, when you can see
 who lives there, or when someone writes its name and coordinates in chat, which has a ? until you get there. Nothing is looked for through walls.
 Parts you haven't been to are darker. Going back to a lobby brings its map back until you close the game.
 `/clover hollows mark Fairy Grotto` marks where you stand and `/clover hollows forget Fairy Grotto` takes it off.
-The pictures are made by `tools/make_hollows.py`.
+The gem icons are made by `tools/make_hollows.py`.
+
+## Crystal Hollows helpers
+Each one is its own feature under Mining, and they only show things. None of them clicks, turns or moves for you.
+
+- **Powder Chest Helper** outlines the chests you dig up with the time they have left, marks where the lock is, and counts chests, powder and loot.
+- **Crystal Tracker** lists the five crystals and what each still takes. It reads the Crystals widget on the tab list, so turn that on in /tablist.
+- **Nucleus Profit** adds up each loot bundle, less the key, egg and robot parts you hand in, for this session or all time.
+- **Metal Detector Helper** works out where the treasure in the Mines of Divan is from the distance in the action bar.
+- **Wishing Compass Helper** puts the place where two compasses' lines cross on the map.
+- **Worm Timer** warns you of a worm or Scatha and counts down its 30 second cooldown.
+
+Hypixel's rules name minimaps and distance displays as an unfair advantage, and disallow what they don't name. The map, the lock mark,
+the Metal Detector and the Wishing Compass helpers may not be allowed, so use them at your own risk. Each can be turned off.
 
 ## Recipes
 Every crafting and forge recipe, with a search. Star items to keep their materials on your screen, with how

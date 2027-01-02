@@ -303,7 +303,20 @@ public final class HollowsPlaces {
     private static final Map<Place, Crystal> CRYSTALS = new HashMap<>();
     private static final List<String> GEMS = List.of("Amethyst", "Jade", "Amber", "Sapphire", "Topaz");
 
-    /** What the tab list's Crystals widget says, if it is on. */
+    /** What chat said about each crystal, for while the widget is off. */
+    private static final Map<Place, Crystal> HEARD = new EnumMap<>(Place.class);
+
+    static void heard(Place p, Crystal c) { HEARD.put(p, c); }
+
+    /** The place whose crystal has this name, as in "Amber Crystal". */
+    static Place gem(String name) {
+        for (int i = 0; i < GEMS.size(); i++) if (name.startsWith(GEMS.get(i))) return Place.values()[i];
+        return null;
+    }
+
+    static String gem(Place p) { return GEMS.get(p.ordinal()); }
+
+    /** What the tab list's Crystals widget says, if it is on, or else what chat did. */
     static Crystal crystal(Place p) {
         if (readFrom != SkyBlock.tab()) {
             readFrom = SkyBlock.tab();
@@ -312,7 +325,7 @@ public final class HollowsPlaces {
                 if (line.startsWith(GEMS.get(i) + ":")) CRYSTALS.put(Place.values()[i], line.contains("Not Found") ? Crystal.MISSING
                         : line.contains("Not Placed") || line.contains("Found") ? Crystal.FOUND : line.contains("Placed") ? Crystal.PLACED : Crystal.UNKNOWN);
         }
-        return CRYSTALS.getOrDefault(p, Crystal.UNKNOWN);
+        return CRYSTALS.getOrDefault(p, HEARD.getOrDefault(p, Crystal.UNKNOWN));
     }
 
     // -- by hand ----------------------------------------------------------------------------

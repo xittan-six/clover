@@ -1,5 +1,6 @@
 package com.clover.hooks;
 
+import com.clover.mining.HollowsFinders;
 import com.clover.visual.Cooldowns;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.network.chat.Component;
@@ -16,6 +17,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class OverlayMessageMixin {
     @Inject(method = "setOverlayMessage", at = @At("HEAD"))
     private void clover$actionBar(Component message, boolean tinted, CallbackInfo ci) {
-        if (message != null) Cooldowns.actionBar(message.getString());
+        if (message == null) return;
+        Cooldowns.actionBar(message.getString());
+        HollowsFinders.actionBar(message.getString());
     }
 }

@@ -19,6 +19,7 @@
 		"NoFogMixin",
 		"OverlayMessageMixin",
 		"ScoreboardMixin",
+		"ServerBlocksMixin",
 		"ServerClockMixin",
 		"ServerParticlesMixin",
 		"SlotLockMixin",
